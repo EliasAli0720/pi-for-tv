@@ -1,0 +1,30 @@
+[Unit]
+Description=Restarts the HomeCore screen or the Pi when HomeCore asks
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/homecore/repair.sh
+TimeoutStartSec=30
+# Root, because nobody else may restart the Pi or become the user whose service the screen is. Of root's rights it keeps three:
+# becoming that user, and reading and removing the wish whatever the backend made of it. No network, no devices, and it can write only where the wish lies.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE
+ProtectSystem=strict
+ReadWritePaths=-/run/homecore
+# Not ProtectHome, because that hides /run/user too, where that user's services listen.
+InaccessiblePaths=/home /root
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=50M

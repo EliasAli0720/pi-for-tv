@@ -1,0 +1,2 @@
+/* Websites often hide which item is selected. From the sofa it has to be obvious. */
+:focus { outline: 5px solid #2f8bff !important; outline-offset: 2px !important; box-shadow: 0 0 0 9px #fff !important; }

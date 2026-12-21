@@ -1,0 +1,31 @@
+/* Photos and the clock while nobody uses the TV (ambient.js). Slower than the rest on purpose: a photo takes 2 seconds to come and moves
+   for as long as it is seen, evenly, so it never seems to stop. Only transform and opacity change. */
+#ambient { position: absolute; inset: 0; pointer-events: none; transition: opacity var(--slow) var(--ease) }      /* no pointer: extension/notice.js asks what lies over a circle */
+#ambient.out { opacity: 0 }
+#ambient figure { position: absolute; inset: 0; overflow: hidden; background: #000; opacity: 0; transition: opacity 2s }
+#ambient figure.show { opacity: 1 }
+#ambient figure > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; animation: drift 24s linear both }
+@keyframes drift { from { transform: scale(var(--small, 1)) } to { transform: scale(var(--large, 1.08)) translate(var(--x), var(--y)) } }
+
+/* The clock, each time in another corner. The photo moves away from it. */
+#ambient div { position: absolute; text-shadow: 0 0 .4rem #000a, 0 0 1rem #000c, 0 0 2.4rem #000c }
+#ambient div b { display: block; font-size: 15rem; line-height: 1; font-weight: 600; font-stretch: 118%; letter-spacing: -.03em }
+#ambient div span { display: block; margin-top: 1rem; font-size: 3.6rem }
+#ambient .c0 { --x: 1.2%; --y: 1% }
+#ambient .c1 { --x: -1.2%; --y: 1% }
+#ambient .c2 { --x: -1.2%; --y: -1% }
+#ambient .c3 { --x: 1.2%; --y: -1% }
+#ambient .tall { --small: .93; --large: 1; --x: 0; --y: 0 }         /* an upright photo keeps all its people, with black at the sides: it only comes closer */
+#ambient .tall > img { object-fit: contain }
+#ambient :is(.c0, .c1) div { top: 7rem }
+#ambient :is(.c2, .c3) div { bottom: 7rem }
+#ambient :is(.c0, .c3) div { left: 9.6rem }
+#ambient :is(.c1, .c2) div { right: 9.6rem; text-align: right }
+
+/* Music from the small player: the cover large on the side where the clock is not, the song and the artist next to it, the cover again as a soft background */
+#ambient .song > img { opacity: .35 }
+#ambient section { position: absolute; inset: 0 9.6rem; display: flex; align-items: center; gap: 6rem }
+#ambient :is(.c0, .c3) section { flex-direction: row-reverse; text-align: right }
+#ambient section img { flex: none; width: 50rem; height: 50rem; border-radius: 2.4rem; object-fit: cover; background: #ffffff24; box-shadow: 0 2rem 6rem #0008 }
+#ambient section b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em; overflow-wrap: anywhere }
+#ambient section span { display: block; margin-top: 1.6rem; font-size: 4rem; color: #ffffffd9 }

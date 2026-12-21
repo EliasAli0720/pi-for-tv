@@ -1,0 +1,26 @@
+/* Lists of files, whose names can be very long */
+#aside:has(.media) ~ main h1 { overflow-wrap: anywhere }
+#aside:has(.media) ~ main #lines b { overflow: hidden; text-overflow: ellipsis }
+#aside:has(.media) ~ main #lines span { flex: none }
+#aside:has(.preview) ~ main #lines { width: 80rem }
+.preview { max-width: 84rem; max-height: calc(100vh - 26rem); border-radius: 1.6rem; opacity: 0; transition: opacity .25s }
+.preview.show { opacity: 1 }
+
+/* Full-screen players */
+#player { position: absolute; inset: 0; background: #000 }
+#player.music { background: none }
+body:has(#player) :is(main, #aside, nav), body:has(#player:not(.music)) :is(#sky, header) { visibility: hidden }
+#player video, #player figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+#player figure img { animation: fade .6s }
+#player figure .out { animation: fade .6s reverse forwards }
+@keyframes fade { from { opacity: 0 } }
+#player section { position: absolute; left: 0; right: 0; bottom: 0; padding: 16rem 9.6rem 6rem; background: linear-gradient(#0000, #000a 40%, #000c); opacity: 0; transition: opacity .4s }
+#player.info section, #player.music section { opacity: 1 }
+#player.music section { background: none }
+#player small { display: block; font-size: 3.2rem; color: #ffffffd9 }
+#player h1 { font-size: 5.2rem; line-height: 1.15; font-weight: 650; font-stretch: 116%; letter-spacing: -.02em; overflow-wrap: anywhere }
+#player.music h1, #player.failed h1 { font-size: 7.6rem; line-height: 1.1; margin: 1.4rem 0 }
+#player div { height: .8rem; margin: 3rem 0 1.4rem; border-radius: 1rem; background: #ffffff4d; overflow: hidden }
+#player i { display: block; height: 100%; border-radius: 1rem; background: #fff; transform: translateX(-100%) }
+#player p { display: flex; justify-content: space-between; font-size: 3.2rem; font-weight: 600 }
+#player.failed div, #player.photos div, #player.photos:not(.failed) p { display: none }

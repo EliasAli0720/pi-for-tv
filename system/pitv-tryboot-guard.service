@@ -1,0 +1,10 @@
+[Unit]
+Description=PiTV: revert unconfirmed tryboot configuration
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/sbin/pitv-tryboot-guard
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,12 @@
+/* The search: its words are the title, two rows of them at most. A name stays whole up to two thirds of the row, what is said about it gets the rest */
+#aside:has(.search) ~ main h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
+#aside:has(.search) ~ main #lines b { flex: none; max-width: 112rem; overflow: hidden; text-overflow: ellipsis }
+#aside:has(.search) ~ main #lines span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+
+/* Listening for a command (talk() in voice.js): no face, the microphone itself grows with the voice. The words take seconds, not a minute, so the ring stays empty */
+#voice.words b { inset: 9rem; border-radius: 0; background: none }
+#voice.words b svg { width: 100%; height: 100%; fill: #fff; display: block }
+#voice.words .time circle + circle { visibility: hidden }
+#voice.words p circle { fill: #fff; stroke: none }      /* the three dots while the Pi writes the words down. voice.css draws every circle as the ring */
+#voice.words p svg { animation: wait .7s ease-in-out infinite alternate }
+@keyframes wait { to { opacity: .35 } }

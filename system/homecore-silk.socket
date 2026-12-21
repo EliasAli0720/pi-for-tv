@@ -1,0 +1,14 @@
+[Unit]
+Description=Where HomeCore hands over WeChat voice messages from older phones
+ConditionPathExists=/opt/homecore/silk/silk
+
+[Socket]
+ListenStream=/run/homecore-silk/box
+SocketGroup=homecore
+SocketMode=0660
+# Every message gets a new box, which is gone when it is done.
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

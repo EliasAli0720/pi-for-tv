@@ -1,0 +1,4 @@
+# Samsung remote over HDMI. Browsers do not know the keys that the kernel picks for OK (select) and Back (back).
+evdev:name:vc4-hdmi-?:*
+ KEYBOARD_KEY_00=enter
+ KEYBOARD_KEY_0d=back

@@ -1,0 +1,22 @@
+/* Choosing a picture, and the game. Both lie over the darkened family picture. */
+body:has(#faces, #pairs) :is(main, #aside, header) { visibility: hidden }
+#faces, #pairs { position: absolute; inset: 0; padding: 7rem 9.6rem; background: #000000a6 }
+#faces h1, #pairs h1 { font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em }
+#faces > div { position: absolute; left: 7.6rem; right: 7.6rem; top: 20rem; bottom: 0; overflow: hidden; padding: 2rem }
+#faces > div > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2.5rem 0; justify-items: center; transition: transform .2s cubic-bezier(.2, .7, .2, 1) }
+#faces button, #faces img { width: 20rem; height: 20rem; border-radius: 50%; display: block }
+#faces svg { width: 100%; fill: currentColor; display: block; border-radius: 50%; background: #ffffff3d }
+#faces button { opacity: .75; transition: transform .18s cubic-bezier(.2, .7, .2, 1), opacity .18s }
+#faces .on { opacity: 1; transform: scale(1.08); box-shadow: 0 0 0 .6rem #fff }
+
+#pairs { display: grid; grid-template-columns: 112rem 1fr; gap: 6rem; align-items: center }
+#pairs > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4rem }
+#pairs button { position: relative; aspect-ratio: 1; border-radius: 2.2rem; perspective: 90rem; transition: transform .18s cubic-bezier(.2, .7, .2, 1) }
+#pairs i, #pairs img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; backface-visibility: hidden; transition: transform .35s cubic-bezier(.3, .7, .2, 1), opacity .5s }
+#pairs i { background: linear-gradient(160deg, #ffffff4d, #ffffff1f); box-shadow: inset 0 0 0 .2rem #ffffff66 }
+#pairs img { object-fit: cover; transform: rotateY(180deg) }
+#pairs .open i { transform: rotateY(-180deg) }
+#pairs .open img { transform: none }
+#pairs .on { transform: scale(1.06) }
+#pairs .on::after { content: ""; position: absolute; inset: -.6rem; border: .6rem solid #fff; border-radius: 2.8rem }
+#pairs p { margin-top: 1.6rem; font-size: 3.6rem; color: #ffffffd9 }

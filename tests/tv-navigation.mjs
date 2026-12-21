@@ -1,0 +1,33 @@
+// Drives the prototype on the Pi with real key events: node tests/tv-navigation.mjs <port> <url> <outPrefix>
+import { writeFileSync } from 'node:fs';
+const [port, url, out] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms));
+const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+const ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+let n = 0; const w = new Map(), errs = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); w.get(m.id)?.(m.result); if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description); };
+const cmd = (method, params = {}) => new Promise(r => { w.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+const js = async x => (await cmd('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
+const VK = { ArrowDown: 40, ArrowUp: 38, ArrowRight: 39, ArrowLeft: 37, Enter: 13, Escape: 27 };
+const key = async k => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: VK[k] }); await sleep(380); };
+const shot = async f => writeFileSync(`${out}-${f}.png`, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+const focus = () => js(`(()=>{const e=document.querySelectorAll('.on');return e.length+' '+[...document.querySelectorAll('nav [aria-current]')].map(x=>x.textContent)+' > '+[...e].map(x=>x.innerText.replace(/\\n+/g,' / ')).join()})()`);
+await cmd('Runtime.enable'); await cmd('Page.enable'); await cmd('Page.navigate', { url }); await sleep(1500);
+await js('localStorage.clear()'); await cmd('Page.reload'); await sleep(2500);
+console.log('viewport', await js('innerWidth+"x"+innerHeight'), '| font', await js('document.fonts.check("26px \\"Mona Sans\\"")'));
+await js(`window.F=[];(function l(p){requestAnimationFrame(t=>{F.push(t-p);l(t)})})(performance.now())`);
+const path = [], go = async (...ks) => { for (const k of ks) { await key('Arrow' + k in VK ? 'Arrow' + k : k); path.push(`${k}: ${await focus()}`); } };
+path.push(await focus()); await shot('home');
+await go('Down', 'Down', 'Down', 'Down', 'Right'); await shot('home-apps');
+await go('Right', 'Right', 'Right', 'Right', 'Right'); await shot('home-last-app');
+await go('Up', 'Escape', 'Right'); await sleep(700); await shot('entertainment');
+await go('Right'); await sleep(700); await shot('homecore-tab'); await go('Down', 'Down'); await shot('homecore');
+await go('Escape', 'Right'); await sleep(700); await go('Enter'); await shot('focus');
+await go('Escape', 'Right', 'Down'); await sleep(700); await shot('network');
+await go('Escape', 'Right', 'Down'); await sleep(700); await shot('settings');
+await go('Escape', 'Right', 'Escape', 'Down', 'Up', 'Up', 'Up', 'Up', 'Down', 'Enter');
+await go('Escape', 'Escape', 'Down', 'Up', 'Down');
+for (const p of ['dawn', 'day', 'dusk']) { await js(`document.querySelector('#sky img.show').src='img/home-${p}.jpg'`); await sleep(900); await shot('sky-' + p); }
+console.log(path.join('\n'));
+console.log('overflow', await js(`[...document.querySelectorAll('nav button,#lines b,#rail button,time')].filter(e=>{const r=e.getBoundingClientRect();return r.right>1860||r.left<60||r.bottom>1020||r.top<48}).map(e=>e.innerText).join(' | ')||'none'`));
+console.log('frames', await js(`(()=>{const f=F.slice(5).sort((a,b)=>a-b);return f.length+', average '+(1000/(f.reduce((a,b)=>a+b)/f.length)).toFixed(1)+' fps, slowest 1% '+f[Math.floor(f.length*.99)].toFixed(0)+' ms, over 34 ms: '+f.filter(x=>x>34).length})()`));
+console.log('script errors', errs.length, errs.join('\n')); ws.close();

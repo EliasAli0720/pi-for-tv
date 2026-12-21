@@ -1,0 +1,14 @@
+[Unit]
+Description=HomeCore on the TV screen
+
+[Service]
+Environment=WAYLAND_DISPLAY=wayland-0
+# Read at every start, so apps use the proxy of the current Wi-Fi (see 50-pitv-proxy).
+EnvironmentFile=-/etc/environment
+ExecStartPre=/usr/bin/timeout 60 /bin/sh -c 'until [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && curl -sf -o /dev/null http://127.0.0.1:8000/api/system; do sleep 0.5; done'
+ExecStart=/usr/bin/chromium --ozone-platform=wayland --kiosk --user-data-dir=%h/.local/share/homecore-ui --no-first-run --password-store=basic --disable-session-crashed-bubble --noerrdialogs --disable-features=Translate --autoplay-policy=no-user-gesture-required --load-extension=/opt/homecore/extension --enable-spatial-navigation --disable-renderer-accessibility $HOMECORE_UI_ARGS http://localhost:8000/
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

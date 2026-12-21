@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- Added to the desktop's own settings in /etc/xdg/labwc/rc.xml. homecore-pointer.py presses the key below.
+     A held button of the remote repeats after 450 ms, 12 times a second, like a TV. The desktop's own 25 times a second after 600 ms
+     is made for typing: the screens cannot draw that fast, the steps pile up and the selection runs on after the button is let go. -->
+<labwc_config>
+  <keyboard>
+    <repeatRate>12</repeatRate>
+    <repeatDelay>450</repeatDelay>
+    <!-- Into the bottom right corner first: there even a pointer that shows lies outside the picture, and nothing in the middle of a page reacts to it. -->
+    <keybind key="XF86Eject"><action name="WarpCursor" to="output" x="-1" y="-1" /><action name="HideCursor" /></keybind>
+  </keyboard>
+</labwc_config>

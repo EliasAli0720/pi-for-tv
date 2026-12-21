@@ -1,0 +1,16 @@
+# 1080p at 60 Hz again after the TV was off or unplugged. kanshi only does it once, and the Pi's own choice is 4K at 30 Hz: slow and hot.
+[Unit]
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Environment=WAYLAND_DISPLAY=wayland-0
+ExecStart=/bin/sh -c '\
+  right() { o=$$(wlr-randr) || return; n=$$(echo "$$o" | sed -n "/^HDMI/{s/ .*//p;q}"); \
+    [ -z "$$n" ] || echo "$$o" | grep -q "1920x1080 px, 60.0.*current" || { echo "$$n back to 1080p"; wlr-randr --output "$$n" --mode 1920x1080@60; }; }; \
+  right; udevadm monitor --udev --subsystem-match=drm | while read -r line; do case "$$line" in *change*) sleep 2; right;; esac; done'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

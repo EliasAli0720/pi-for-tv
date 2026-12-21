@@ -1,0 +1,16 @@
+/* The shelf of the children: their pictures, four in a row, no words. The sign of the app is in the corner. */
+#grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.2rem }
+#grid button { position: relative; aspect-ratio: 16 / 9; border-radius: 2.6rem; background: #ffffff24; box-shadow: 0 1rem 3rem #0004; transition: transform .18s cubic-bezier(.2, .7, .2, 1) }      /* a picture that does not load leaves this calm box */
+#grid button > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover }
+#grid i { position: absolute; left: 1.6rem; bottom: 1.6rem; display: flex; align-items: center; height: 5.6rem; padding: 0 1.2rem; border-radius: 1.4rem; background: #000000b8; overflow: hidden }
+#grid i img { flex: none; aspect-ratio: 1; filter: invert(1) }      /* black drawings in a square. A word fills only its middle, the rest is cut off */
+#grid .on { z-index: 1; transform: scale(1.08); box-shadow: 0 0 0 .55rem #fff, 0 1.6rem 4rem #0006 }
+/* The time of today is used up: the pictures are dim, and OK only shakes its head */
+#grid .over::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #000000b8 }
+#grid .over.press { animation: no .36s ease-in-out }
+@keyframes no { 20%, 60% { translate: -1.2rem } 40%, 80% { translate: 1.2rem } }
+/* How much of the day's time is used. It looks like the ring of Focus, and the moon is in it when it is full. */
+.allowance { display: block; width: 26rem; height: 26rem; filter: drop-shadow(0 .6rem 2rem #0006) }
+.allowance circle { fill: none; stroke: #ffffff33; stroke-width: 7 }
+.allowance circle + circle { stroke: #fff; stroke-linecap: round }
+.allowance path { fill: #fff }

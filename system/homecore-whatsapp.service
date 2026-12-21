@@ -1,0 +1,38 @@
+[Unit]
+Description=The box around wacli, which connects HomeCore to WhatsApp
+ConditionPathExists=/usr/local/bin/wacli
+After=homecore-api.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/homecore/whatsapp.py /usr/local/bin/wacli /run/homecore/whatsapp/door
+Restart=always
+RestartSec=10
+# Its own user and folder. It starts in an empty folder without network, and sees only what is listed here.
+DynamicUser=yes
+Group=homecore
+StateDirectory=homecore-whatsapp
+StateDirectoryMode=0700
+RuntimeDirectory=homecore-whatsapp
+RootDirectory=/opt/homecore/empty
+BindReadOnlyPaths=/usr /lib /etc/ssl /etc/alternatives /etc/ld.so.cache /etc/localtime /run/homecore/whatsapp /opt/homecore/whatsapp.py
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

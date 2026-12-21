@@ -1,0 +1,42 @@
+# What belongs to one household stays on its own computer.
+
+# Settings, notes and history of this home
+/system/local.env
+/private/
+/CLAUDE.md
+/CLAUDE.local.md
+/PROJECT_STATUS.md
+/CHANGELOG.md
+/.claude/
+# Documents are private unless named here
+/docs/*
+!/docs/INSTALL.md
+!/docs/ARCHITECTURE.md
+!/docs/MODULE_GUIDE.md
+!/docs/DESIGN_SYSTEM.md
+!/docs/API_SPECIFICATION.md
+!/docs/STREAMING_COMPATIBILITY.md
+
+# Family pictures: made by apps/tv-ui/make-family.py from your own
+/apps/tv-ui/ui/img/family/
+/apps/tv-ui/ui/img/faces/
+/apps/tv-ui/ui/img/circles/*
+!/apps/tv-ui/ui/img/circles/someone.jpg
+/apps/tv-ui/portraits/
+# The NASA originals of the tab pictures, see apps/tv-ui/make-photos.py
+/apps/tv-ui/photos-src/
+
+# Copies of the Pi's data, test output, fetched install files
+/backups/
+/diagnostics/
+/downloads/
+
+# Helpers for one home's network
+/system/clashx.py
+/system/boot-trials/
+/system/ads/mac.txt
+
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.pyc

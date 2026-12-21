@@ -1,0 +1,35 @@
+[Unit]
+Description=The box around the speech engine, which turns spoken words into text
+ConditionPathExists=/opt/homecore/dictation/tokens.txt
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/homecore/dictation.py /opt/homecore/dictation
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=10
+# Its own user. It starts in an empty folder without network, and sees only what is listed here.
+DynamicUser=yes
+Group=homecore
+RuntimeDirectory=homecore-dictation
+RootDirectory=/opt/homecore/empty
+BindReadOnlyPaths=/usr /lib /etc/alternatives /etc/ld.so.cache /opt/homecore/dictation /opt/homecore/dictation.py
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=900M
+
+[Install]
+WantedBy=multi-user.target

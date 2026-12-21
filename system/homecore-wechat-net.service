@@ -1,0 +1,12 @@
+[Unit]
+Description=The network of the box around wx, with nothing in it
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+PrivateNetwork=yes
+# wechat.py answers for WeChat's servers in here, so it needs their ports. The Pi's own address leads nowhere, it is here because WeChat
+# can ask for it when somebody signs in, see door.py.
+ExecStart=/bin/sh -c 'echo 0 > /proc/sys/net/ipv4/ip_unprivileged_port_start; ip link add home type dummy; ip addr add "$(nsenter -n/proc/1/ns/net hostname -I | cut -d" " -f1)/32" dev home; ip link set home up'

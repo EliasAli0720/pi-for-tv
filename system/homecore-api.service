@@ -1,0 +1,30 @@
+[Unit]
+Description=HomeCore backend
+After=network.target
+
+[Service]
+Type=exec
+# Runs as its own throwaway user without sudo. Data lives in /var/lib/homecore.
+DynamicUser=yes
+StateDirectory=homecore
+# The boxes of outside programs open only for this group. The doors that wacli and wx go out through are in /run/homecore.
+SupplementaryGroups=homecore homecore-photos
+ExecStartPre=+/usr/bin/install -d -m 770 -g homecore /run/homecore /run/homecore/whatsapp /run/homecore/wechat
+ReadWritePaths=-/run/homecore
+# Photos and videos from phones (apps/api/phone.py) go to the two folders Phone, pictures from the family groups (apps/api/chats.py) to Photos/Family,
+# and nothing else of the media can be written. deploy.sh makes the folders: Phone for the group homecore, Family for homecore-photos, which the user of the screen is in too.
+ReadWritePaths=-/srv/homecore/Photos/Phone "-/srv/homecore/Family videos/Phone" -/srv/homecore/Photos/Family
+Environment=HOMECORE_UI=/opt/homecore/ui HOMECORE_MEDIA=/srv/homecore PYTHONDONTWRITEBYTECODE=1 HOMECORE_DOORS=/run/homecore
+WorkingDirectory=/opt/homecore/api
+# On the home network, for the phones' page. Who may call what is decided by the gate in apps/api/devices.py: without pairing almost nothing answers.
+ExecStart=/usr/bin/python3 -m uvicorn homecore:app --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers
+Restart=always
+RestartSec=2
+ProtectHome=yes
+ProtectKernelTunables=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=1500M
+
+[Install]
+WantedBy=multi-user.target

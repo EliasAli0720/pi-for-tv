@@ -1,0 +1,32 @@
+# Encrypted DNS with ad and tracker filtering for the home. Runs as homecore-dns.service.
+listen_addresses = ['0.0.0.0:53']
+server_names = ['alidns', 'dnspod']
+max_clients = 250
+timeout = 5000
+ignore_system_dns = true
+bootstrap_resolvers = ['223.5.5.5:53', '119.29.29.29:53']
+netprobe_address = '223.5.5.5:53'
+netprobe_timeout = 60
+block_unqualified = true
+block_undelegated = true
+forwarding_rules = '/opt/homecore/ads/forwarding.txt'
+# Blocked names get an address that leads nowhere, so apps give up at once instead of asking again.
+blocked_query_response = 'a:0.0.0.0,aaaa:::'
+cache = true
+cache_size = 4096
+log_files_max_size = 1
+log_files_max_age = 1
+log_files_max_backups = 1
+
+# There is no query log on purpose. Only blocked names are written, to memory, so that HomeCore can count them.
+[blocked_names]
+blocked_names_file = '/run/homecore-dns/blocked-names.txt'
+log_file = '/run/homecore-dns/blocked.log'
+
+[sources]
+
+[static]
+[static.alidns]
+stamp = 'sdns://AgAAAAAAAAAACTIyMy41LjUuNQAOZG5zLmFsaWRucy5jb20KL2Rucy1xdWVyeQ'
+[static.dnspod]
+stamp = 'sdns://AgAAAAAAAAAACjEuMTIuMTIuMTIAB2RvaC5wdWIKL2Rucy1xdWVyeQ'

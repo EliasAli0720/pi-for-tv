@@ -1,0 +1,46 @@
+/* The page of a circle: on the left the messages, on the right who it is */
+.face { position: relative; display: block; width: 60rem; height: 60rem; border-radius: 50%; box-shadow: 0 2rem 6rem #0005 }
+#aside:has(.face) { top: 22rem }
+.face img, #people img { position: absolute; inset: 5%; width: 90%; height: 90%; border-radius: 50%; object-fit: cover }
+.sign svg { position: absolute; left: -3rem; top: -3rem; width: 18rem; fill: #fff; filter: drop-shadow(0 .6rem 2rem #000a) }      /* the page with the stars */
+
+/* The messages from far to close: --s is the size, 1 for the newest, and 1em is 10 pixels of that size. Theirs on the left, the child's on
+   the right, and both come together far away. Green is new, glass is old, the white ring is the selection. */
+#bubbles { position: absolute; left: 0; bottom: 0; width: 98rem; display: flex; flex-direction: column; align-items: flex-start }
+#bubbles button { display: flex; align-items: flex-end; gap: 1.4em; font-size: calc(1rem * var(--s)); margin: 1.5em calc((1 - var(--s)) * 36rem) 0; opacity: calc(.4 + .6 * var(--s)); transform-origin: 0 50%; transition: transform .18s cubic-bezier(.2, .7, .2, 1), opacity .18s }
+#bubbles .own { flex-direction: row-reverse; align-self: flex-end; transform-origin: 100% 50% }
+#bubbles i { width: 9em; height: 9em; border-radius: 50%; overflow: hidden; background: #5a6068 }
+#bubbles i > * { width: 100%; height: 100%; object-fit: cover; display: block }
+#bubbles svg { fill: currentColor; flex: none }
+#bubbles span { display: flex; align-items: center; gap: 2em; height: 13em; padding: 0 3.4em 0 2.8em; border-radius: 5em 5em 5em 1em }
+#bubbles .own span { border-radius: 5em 5em 1em 5em }
+#bubbles span svg { width: 5.4em; height: 5.4em }
+#bubbles span .bars { height: 6em }
+#bubbles .fresh { opacity: 1 }
+#bubbles .fresh span { background: #1ea34e }
+#bubbles .on { position: relative; opacity: 1; z-index: 1; transform: scale(max(1.06, .72 / var(--s))) }      /* one from far away comes closer */
+#bubbles .on span { box-shadow: 0 0 0 .7em #fff, 0 1.6em 4em #0008 }
+
+#tools { display: flex; justify-content: flex-end; gap: 2.4rem }
+#tools button { width: 9rem; height: 9rem; border-radius: 50%; transition: transform .18s cubic-bezier(.2, .7, .2, 1) }
+#tools svg { width: 100%; padding: 2.4rem; fill: currentColor; display: block }
+#tools .on { background: #fff; color: #000; transform: scale(1.12) }
+#tools .on canvas { visibility: hidden }
+
+/* Talking and listening: the light around the person grows with the voice */
+body:has(#voice) :is(main, #aside, header) { visibility: hidden }
+#voice { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #000000b8 }
+#voice div { position: relative; width: 56rem; height: 56rem; margin-bottom: 5rem }
+#voice .time { position: absolute; inset: 0; transform: rotate(-90deg) }
+#voice circle { fill: none; stroke: #ffffff33; stroke-width: 1.6 }
+#voice circle + circle { stroke: #fff; stroke-linecap: round; stroke-dasharray: 0 100 }
+#voice b { position: absolute; inset: 3rem; border-radius: 50%; background: #ffffff8c; transform: scale(.7); transition: transform .12s ease-out }
+#voice i { position: absolute; inset: 11rem; border-radius: 50%; overflow: hidden; background: #5a6068 }
+#voice i img { width: 100%; height: 100%; object-fit: cover; display: block }
+#voice i svg { width: 100%; height: 100%; fill: #fff; display: block }
+#voice p { display: flex; align-items: center; gap: 3rem; height: 11rem; font-size: 5.6rem; font-weight: 650 }
+#voice p svg { width: 11rem; height: 11rem; fill: #fff; display: block }
+#voice p svg:first-child:not(:last-child) { width: 6rem }
+#voice p i { position: static; overflow: visible; background: none; opacity: .4 }
+#voice p .kept { opacity: 1 }
+body:has(.face) #sky img.show { opacity: .36 }

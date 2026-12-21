@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "HomeCore remote",
+  "description": "Brings the TV back to HomeCore from any website, and stops ads and trackers.",
+  "version": "1.17",
+  "permissions": ["scripting", "webNavigation", "webRequest", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "exclude_matches": ["http://localhost:8000/*"], "js": ["content.js"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["http://*/*", "https://*/*"], "exclude_matches": ["http://localhost:8000/*", "https://www.youtube.com/tv*"], "css": ["focus.css"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["https://www.youtube.com/tv*"], "js": ["sound.js", "youtube.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["http://localhost:8000/*"], "js": ["home.js"], "run_at": "document_start" },
+    { "matches": ["http://*/*", "https://*/*"], "js": ["notice.js"], "run_at": "document_start" },
+    { "matches": ["http://*/*", "https://*/*"], "exclude_matches": ["http://localhost:8000/*"], "js": ["sound.js"], "run_at": "document_start" },
+    { "matches": ["https://open.spotify.com/*"], "js": ["sound.js", "spotify.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://music.apple.com/*"], "js": ["sound.js", "music.js"], "css": ["music.css"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://tv.apple.com/*"], "js": ["sound.js", "appletv.js"], "css": ["music.css", "appletv.css", "player.css"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.netflix.com/*", "https://*.apple.com/*", "https://www.primevideo.com/*", "https://www.amazon.com/ap/*", "https://www.amazon.com/ax/*", "https://www.amazon.co.uk/ap/*", "https://www.amazon.co.uk/ax/*", "https://www.amazon.de/ap/*", "https://www.amazon.de/ax/*", "https://www.amazon.co.jp/ap/*", "https://www.amazon.co.jp/ax/*", "https://www.disneyplus.com/*"], "js": ["sound.js", "keys.js"], "css": ["keys.css"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["https://www.netflix.com/*"], "js": ["sound.js", "netflix.js"], "css": ["music.css", "appletv.css", "netflix.css", "player.css"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.primevideo.com/*"], "js": ["sound.js", "primevideo.js"], "css": ["music.css", "appletv.css", "primevideo.css", "player.css"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.amazon.com/ap/*", "https://www.amazon.co.uk/ap/*", "https://www.amazon.de/ap/*", "https://www.amazon.co.jp/ap/*"], "js": ["sound.js", "primevideo.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.disneyplus.com/*"], "js": ["sound.js", "disneyplus.js"], "css": ["music.css", "appletv.css", "primevideo.css", "disneyplus.css", "player.css"], "run_at": "document_start", "world": "MAIN" }],
+  "web_accessible_resources": [{ "resources": ["MonaSans.ttf"], "matches": ["https://music.apple.com/*", "https://*.apple.com/*", "https://www.netflix.com/*", "https://www.primevideo.com/*", "https://www.amazon.com/*", "https://www.amazon.co.uk/*", "https://www.amazon.de/*", "https://www.amazon.co.jp/*", "https://www.disneyplus.com/*"] }]
+}

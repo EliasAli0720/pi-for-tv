@@ -1,0 +1,24 @@
+#!/bin/bash
+# HomeCore: use the HTTP proxy of another computer at home, only while on this Wi-Fi network.
+# Optional. Fill in the two lines, then: sudo install -m 755 system/50-pitv-proxy /etc/NetworkManager/dispatcher.d/
+SSID="the name of your Wi-Fi"
+PROXY="http://proxy.local:7890"      # that computer by its name (PROXY_HOST in system/local.env), the router gives it a new address now and then
+BYPASS="localhost,127.0.0.1,::1,.local,192.168.0.0/16,.raspberrypi.com,.debian.org"
+# Sites that work without the proxy go directly: faster, and the other computer can sleep. Here Apple Music, but not all of apple.com.
+BYPASS="$BYPASS,music.apple.com,media.apple.com,mzstatic.com,cdn-apple.com,idmsa.apple.com,www.apple.com,xp.apple.com,play.itunes.apple.com,aod.itunes.apple.com,aod-ssl.itunes.apple.com,audio-ssl.itunes.apple.com,mvod.itunes.apple.com"
+ENVFILE="${PITV_ENVFILE:-/etc/environment}"
+
+[ "$1" = wlan0 ] && [ "$2" = up ] || exit 0
+
+new=$(sed '/^# BEGIN pitv-proxy$/,/^# END pitv-proxy$/d' "$ENVFILE")
+if [ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$CONNECTION_UUID")" = "$SSID" ]; then
+  new="${new:+$new$'\n'}# BEGIN pitv-proxy
+http_proxy=$PROXY
+https_proxy=$PROXY
+no_proxy=$BYPASS
+HTTP_PROXY=$PROXY
+HTTPS_PROXY=$PROXY
+NO_PROXY=$BYPASS
+# END pitv-proxy"
+fi
+[ "$new" = "$(cat "$ENVFILE")" ] || printf '%s\n' "$new" > "$ENVFILE"

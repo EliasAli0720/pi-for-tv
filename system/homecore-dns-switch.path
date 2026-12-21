@@ -1,0 +1,8 @@
+[Unit]
+Description=Watches the HomeCore ad filter switch
+
+[Path]
+PathChanged=/var/lib/homecore/ads-filter
+
+[Install]
+WantedBy=multi-user.target

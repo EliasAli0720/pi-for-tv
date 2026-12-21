@@ -1,0 +1,18 @@
+[Unit]
+Description=Finds the computer whose proxy the TV uses
+ConditionPathExists=/etc/homecore.conf
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/homecore.conf
+ExecStart=/usr/bin/python3 /opt/homecore/mac.py ${PROXY_HOST}
+Restart=always
+RestartSec=10
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=50M
+
+[Install]
+WantedBy=multi-user.target

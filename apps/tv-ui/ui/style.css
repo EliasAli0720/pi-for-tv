@@ -1,0 +1,137 @@
+@font-face { font-family: "Mona Sans"; src: url(fonts/MonaSans.ttf); font-weight: 200 900; font-stretch: 75% 125% }
+* { box-sizing: border-box; margin: 0 }
+html { font-size: calc(100vw / 192) }                /* 1rem = 10px on a 1920 wide screen */
+/* All motion: quick for the selection, smooth for a new screen, slow for a new photo, and one easing. Only transform and opacity move. */
+:root { --quick: .18s; --smooth: .32s; --slow: .6s; --ease: cubic-bezier(.2, .7, .2, 1) }
+body { height: 100vh; overflow: hidden; cursor: none; background: #000; color: #fff; font: 500 3rem/1.3 "Mona Sans", "Noto Sans CJK SC", "Droid Sans Fallback", sans-serif }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; outline: 0 }
+
+#sky img { position: absolute; inset: -1.2rem; width: calc(100% + 2.4rem); height: calc(100% + 2.4rem); object-fit: cover; opacity: 0; transition: opacity 0s var(--slow), transform var(--slow) var(--ease); will-change: opacity, transform }
+#sky { isolation: isolate }
+#sky img.show { opacity: 1; z-index: 1; transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease) }   /* fades in over the old photo, which goes afterwards, so no black shines through */
+#sky.quiet img { transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease) }
+#sky.quiet img.show { opacity: .6 }                  /* behind lists, the ring and the bars a family picture steps back */
+
+header { position: absolute; top: 5.2rem; left: 9.6rem; right: 9.6rem; display: flex; align-items: center; height: 6.4rem }
+/* Liquid glass: glass.js draws the canvas. The shape is computed once, so moving it costs nothing. */
+.glass { position: relative; isolation: isolate }
+.glass > canvas { position: absolute; z-index: -1; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none }
+.glass > canvas.new { animation: appear var(--slow) var(--ease) }
+@keyframes appear { from { opacity: 0 } }
+
+nav { display: flex; gap: .4rem; margin-right: auto; padding: .7rem; border-radius: 4.5rem }
+nav button { position: relative; text-align: center; padding: .9rem 2.4rem; border-radius: 4rem; color: #ffffffb8; transition: transform var(--quick) var(--ease) }
+nav button::after { content: attr(data-t); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700 }   /* keeps the width when the text turns bold */
+nav button[aria-current] { color: #fff; font-weight: 700 }
+nav button.on { background: #fff; color: #000; transform: scale(1.06) }
+/* The signs in front of the tabs and the lines (signs.js): lines of one weight in the colour of the text, they grow and fade with their words. */
+.sign { display: inline-block; width: .86em; height: .86em; margin-right: .34em; vertical-align: -.1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible }
+.sign .f { fill: currentColor; stroke: none }
+nav .sign { width: 1.02em; height: 1.02em; margin-right: .42em; vertical-align: -.2em; stroke-width: 2.1 }
+#status { color: #ffffffcc; margin-right: 3.2rem }
+#status:empty { display: none }
+/* The weather: a sign and the degrees, as heavy as the clock next to it. */
+#weather { display: flex; align-items: center; gap: 1rem; margin-right: 3.2rem; font-weight: 700; font-stretch: 112% }
+#weather:empty { display: none }
+#weather svg { width: 5.6rem; height: 5.6rem; fill: #fff }
+#weather svg .l { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round }
+#weather b { font-weight: inherit }
+time { font-weight: 700; font-stretch: 112% }
+
+main { position: absolute; left: 9.6rem; right: 9.6rem; bottom: 6rem }
+#figure { margin-bottom: 4rem }
+#figure b { display: block; font-size: 15rem; line-height: 1; font-weight: 600; font-stretch: 118%; letter-spacing: -.03em; margin-left: -.03em }
+#figure b i { display: inline-block; width: .67em; text-align: center; font-style: normal }            /* digits that do not jump */
+#figure span { display: block; margin-top: 1.4rem; font-size: 3.2rem; color: #ffffffd9 }
+#lines button { display: flex; align-items: baseline; gap: 3rem; height: 8.8rem; width: 100%; white-space: nowrap }
+#lines b { font-size: 6.4rem; line-height: 8.8rem; font-weight: 650; font-stretch: 116%; letter-spacing: -.02em; transform: scale(.72); transform-origin: 0 62%; opacity: .7; transition: transform var(--quick) var(--ease), opacity var(--quick) var(--ease) }
+#lines span { font-size: 3.2rem; color: #ffffffd9; opacity: 0; transition: opacity var(--quick) var(--ease) }
+#lines .on b { transform: none; opacity: 1 }
+#lines .on span { opacity: 1; text-shadow: 0 0 .4rem #000a, 0 0 1rem #000c, 0 0 2.4rem #000c }   /* long details reach the bright side of a family picture */
+
+#figure h1 { font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em }
+#lines { max-height: 79.2rem; overflow: hidden; scroll-padding: 8.8rem 0 }      /* whole lines of 8.8rem: 9, 6 with a figure, 5 with the app row. The padding keeps the next line in view while a long list moves */
+#lines.medium { max-height: 52.8rem }
+#lines.short { max-height: 44rem }
+#lines.three { max-height: 26.4rem }                 /* Home: 3 above the circles and the apps, so the top bar stays free */
+#lines.two { max-height: 17.6rem; scroll-padding: 0 0 8.8rem }      /* and 2 when the small player is there too: the selected one and the next */
+#aside { position: absolute; right: 9.6rem; top: 20rem }
+.qr { width: 52rem; height: 52rem; padding: 3rem; border-radius: 3rem; background: #fff }
+.qr img { width: 100%; image-rendering: pixelated }
+
+#now { display: flex; align-items: center; gap: 1.4rem; width: max-content; max-width: 100% }
+#now:not(:empty) { margin-top: 3rem; height: 11rem; padding: 0 2.4rem 0 1rem; border-radius: 2.6rem }
+#now:not(:empty) + #rail:not(:empty) { margin-top: 3rem }
+#now button { position: relative }
+#now button { display: flex; align-items: center; gap: 2.2rem; border-radius: 4rem; transition: transform var(--quick) var(--ease) }
+#now button:first-of-type { border-radius: 1.6rem; padding-right: 2.4rem; margin-right: 2rem }      /* not first-child: the canvas of the glass comes before it */
+#now img { width: 9rem; height: 9rem; border-radius: 1.4rem; object-fit: cover; background: #ffffff24 }
+#now span { width: 56rem }
+#now b, #now i { display: block; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#now b { font-weight: 700 }
+#now i { color: #ffffffcc }
+#now svg { width: 7.4rem; height: 7.4rem; padding: 1.7rem; fill: currentColor }
+#now .on { background: #fff; color: #000; transform: scale(1.06) }
+#now .on:first-of-type { transform: none }
+#now .on i { color: #000000b8 }
+
+#people { --s: 22rem; display: flex; gap: 3.6rem }
+#people:has(button:nth-child(4)) { --s: 17rem; gap: 2.4rem }         /* more circles are smaller, so that they do not cover the faces in the picture */
+#people:has(button:nth-child(5)) { --s: 14.6rem; gap: 2rem }
+#people:not(:empty) { margin: 3.6rem 0 1.6rem }
+#people button { position: relative }
+#people i { display: block; width: var(--s); height: var(--s); border-radius: 50%; box-shadow: 0 1rem 3rem #0004; transition: transform var(--quick) var(--ease) }
+#people em { position: absolute; text-align: center; left: calc(var(--s) - 5.4rem); top: -.2rem; min-width: 5.2rem; height: 5.2rem; padding: 0 1.2rem; border-radius: 3rem; background: #ff3b30; font: 700 3rem/5.2rem "Mona Sans"; box-shadow: 0 .4rem 1.2rem #0006; transition: transform var(--quick) var(--ease) }
+#people .on i { transform: scale(1.1); box-shadow: 0 0 0 .55rem #fff, 0 1.6rem 4rem #0006 }
+#people .on em { transform: translate(.8rem, -.6rem) }
+/* The first circle and the tiles at both ends grow inwards, so the 9.6rem at the sides stay free. .6rem: the white ring */
+#people button:first-child i { transform-origin: 0 50% }
+#people button:first-child.on i { transform: translateX(.6rem) scale(1.1) }
+#people button:first-child.on em { transform: translate(calc(var(--s) * .1 + .3rem), -.6rem) }
+
+#rail { display: flex; gap: 3rem }
+#rail:not(:empty) { margin-top: 3.8rem; height: 20.6rem }
+#rail button { position: relative; flex: 0 1 26.3rem; min-width: 0; height: 15rem; border-radius: 2.6rem; box-shadow: 0 1rem 3rem #0004; transition: transform var(--quick) var(--ease) }
+#rail button::before { content: ""; position: absolute; inset: .25rem; border-radius: 2.4rem; background: #ffffffeb; opacity: 0; transition: opacity var(--quick) var(--ease) }         /* the selected one fills with light, its glass rim stays */
+#rail i { position: absolute; inset: 0; background: #fff; mask: var(--icon) center / var(--size) no-repeat }
+#rail em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 3rem; white-space: nowrap }
+#rail span { position: absolute; top: 16.6rem; left: 0; white-space: nowrap; opacity: 0 }
+#rail .on { transform: scale(1.1); box-shadow: 0 2rem 4.5rem #0006 }
+#rail button:first-child { transform-origin: 0 50% }
+#rail button:last-child { transform-origin: 100% 50% }
+#rail .on::before { opacity: 1 }
+#rail .on i { background: var(--brand) }
+#rail .on em { color: var(--brand) }
+#rail .on span { opacity: 1; transform: scale(.91); transform-origin: 0 0 }
+#rail button:nth-last-child(-n+2) span { left: auto; right: 0; transform-origin: 100% 0 }
+.press { animation: press var(--quick) var(--ease) }
+@keyframes press { 50% { scale: .95 } }
+
+#ring { position: absolute; left: 106rem; top: 14rem; width: 80rem; height: 80rem; transform: rotate(-90deg); opacity: 0; transition: opacity var(--slow) var(--ease) }
+#ring.show { opacity: 1 }
+#ring circle { fill: none; stroke: #ffffff33; stroke-width: 12 }
+#ring circle + circle { stroke: #fff; stroke-linecap: round; stroke-dasharray: 0 100 }      /* no transition: every step of it paints the whole ring again. app.js sets it once a second */
+
+/* A new tab or sub-screen: its lines come from the side it lies on (--from, set by app.js) */
+body.turn :is(#figure, #lines, #grid, #aside) { animation: turn var(--smooth) var(--ease) }
+@keyframes turn { from { opacity: 0; transform: translateX(var(--from, 0)) } }
+
+/* Opening an app: everything but the photo steps back, and one sentence stands there with the app's icon */
+header, main, #aside { transition: opacity var(--smooth) var(--ease) }
+body:has(#opening) :is(header, main, #aside, #ring) { opacity: 0 }
+#opening { --from: 4rem; position: absolute; inset: 0 9.6rem; display: flex; flex-direction: column; justify-content: center; animation: turn var(--slow) var(--ease) }
+#opening i { width: 40rem; height: 12rem; margin-bottom: 3rem; background: #fff; mask: var(--icon) left center / calc(var(--size) * 1.6) no-repeat }
+#opening h1 { font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em }
+#opening p { min-height: 4.2rem; margin-top: 1.4rem; font-size: 3.2rem; color: #ffffffd9 }
+#opening :is(h1, p) { text-shadow: 0 0 .4rem #000a, 0 0 1rem #000c, 0 0 2.4rem #000c }      /* Home shows the photo bright */
+/* From the shelf of the children: the picture of the title, large, and no words. While it has to wait or cannot open now, the picture is dim
+   like the shelf when its time is used up, and a clock stands on it, drawn like the shelf's ring. */
+#opening figure { position: relative; align-self: center; width: 112rem; aspect-ratio: 16 / 9; border-radius: 2.6rem; overflow: hidden; background: #ffffff24; box-shadow: 0 2rem 6rem #0006 }
+#opening figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+#opening figure::after { content: ""; position: absolute; inset: 0; background: #000000b8 }
+#opening figure svg { position: absolute; z-index: 1; inset: 0; margin: auto; width: 26rem; height: 26rem; fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round }
+#opening figure::after, #opening figure svg { opacity: 0; transition: opacity var(--slow) var(--ease) }
+#opening.wait figure::after, #opening.wait figure svg { opacity: 1 }
+
+#sample { position: absolute; right: 9.6rem; top: 12.4rem; padding: .5rem 1.8rem; border-radius: 3rem; background: #fff; color: #000; font-weight: 700; font-size: 2.6rem }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

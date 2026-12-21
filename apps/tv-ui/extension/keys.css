@@ -1,0 +1,16 @@
+/* The keyboard of keys.js, in the look of music.css. Netflix's page is enlarged, so sizes are parts of the screen's width (--u). */
+@font-face { font-family: "Mona Sans"; src: url(chrome-extension://__MSG_@@extension_id__/MonaSans.ttf); font-weight: 200 900; font-stretch: 75% 125% }
+#homecore-keys { --u: calc(100vw / 192); inset: auto 0 0; width: auto; height: auto; margin: 0; border: 0; padding: calc(3 * var(--u)) calc(9.6 * var(--u)) calc(4 * var(--u)); overflow: hidden; cursor: none;
+  border-radius: calc(3 * var(--u)) calc(3 * var(--u)) 0 0; background: linear-gradient(#2a2e34f7, #111317fc); box-shadow: inset 0 calc(.15 * var(--u)) 0 #ffffff40, 0 calc(-2 * var(--u)) calc(6 * var(--u)) #0009;
+  color: #fff; font: 700 calc(3 * var(--u))/1.2 "Mona Sans", "Netflix Sans", sans-serif }
+#homecore-keys p { display: flex; gap: calc(3 * var(--u)); height: calc(7 * var(--u)); margin: 0 0 calc(2 * var(--u)); padding: 0 calc(3 * var(--u)); border-radius: calc(4 * var(--u));
+  background: #0000005c; line-height: calc(7 * var(--u)); white-space: pre; overflow: hidden }
+#homecore-keys span { flex: none; color: #ffffffb8; font-weight: 500 }
+#homecore-keys b { font-size: calc(3.6 * var(--u)); font-stretch: 112% }
+#homecore-keys b::after { content: ""; display: inline-block; width: calc(.3 * var(--u)); height: calc(4 * var(--u)); margin-left: calc(.4 * var(--u)); vertical-align: middle; background: #fff; animation: homecore-caret 1s steps(1) infinite }
+@keyframes homecore-caret { 50% { opacity: 0 } }
+#homecore-keys .keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: calc(1.1 * var(--u)) }
+#homecore-keys button { all: unset; height: calc(6.4 * var(--u)); border-radius: calc(1.8 * var(--u)); text-align: center; line-height: calc(6.4 * var(--u)); white-space: nowrap;
+  background: linear-gradient(#ffffff30, #ffffff17); box-shadow: inset 0 calc(.15 * var(--u)) calc(.1 * var(--u)) #ffffff59, inset 0 calc(-.1 * var(--u)) calc(.1 * var(--u)) #ffffff2e, inset 0 0 0 calc(.1 * var(--u)) #ffffff1f }
+#homecore-keys button.lit { background: #2f8bff }                           /* Shift or Caps is on */
+#homecore-keys button.on { background: #fff; color: #000 }

@@ -1,0 +1,32 @@
+/* The page for phones, held upright. The look of the TV: dark, white text, sentences, nothing decorated. Everything to tap is at least 52px high. */
+@font-face { font-family: "Mona Sans"; src: url(/fonts/MonaSans.ttf); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap }
+* { box-sizing: border-box; margin: 0 }
+html { color-scheme: dark; -webkit-text-size-adjust: 100% }
+body { min-height: 100vh; background: #000; color: #fff; font: 500 18px/1.45 "Mona Sans", system-ui, sans-serif; -webkit-tap-highlight-color: transparent }
+main { max-width: 540px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(64px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)) }
+h1, h2, h3 { font-stretch: 116%; font-weight: 700; letter-spacing: -.02em; line-height: 1.15 }
+h1 { font-size: 38px; margin-bottom: 8px }
+h2 { font-size: 28px; margin: 56px 0 12px }
+h3 { font-size: 20px; margin: 30px 0 6px }
+p { margin: 8px 0; color: #ffffffc4 }
+button, input { font: inherit; color: inherit }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 26px; border: 0; border-radius: 27px; background: #ffffff24; font-weight: 700; white-space: nowrap; cursor: pointer }
+.main { background: #fff; color: #000 }
+button:active, .button:active { opacity: .7 }
+button:disabled, .button:has(:disabled) { opacity: .4 }
+input { width: 100%; min-width: 0; height: 54px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 16px; background: #000 }
+input::placeholder { color: #ffffff80 }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0 }      /* its label is the button */
+:focus-visible, .button:focus-within { outline: 3px solid #fff; outline-offset: 2px }
+label { display: block; margin: 18px 0 6px }
+form { margin: 12px 0 }
+.row { display: flex; align-items: center; gap: 10px; margin: 12px 0 }
+.wrap { flex-wrap: wrap }
+.error { min-height: 1.45em; color: #ffb4a6 }
+ul { padding: 0; list-style: none }
+.list li { display: flex; align-items: center; min-height: 52px; padding: 8px 0; border-bottom: 1px solid #ffffff24; overflow-wrap: anywhere }
+.list button { justify-content: start; width: 100%; padding: 0; border-radius: 0; background: none; font-weight: 500; white-space: normal; text-align: left }
+.none { color: #ffffff80 }
+.bar { height: 6px; margin: 14px 0; border-radius: 3px; background: #ffffff24; overflow: hidden }
+.bar i { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0; transition: transform .2s }
+[hidden] { display: none !important }

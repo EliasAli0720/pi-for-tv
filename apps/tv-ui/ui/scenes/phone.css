@@ -1,0 +1,2 @@
+/* The code for a phone (phone.js): the sentence under the numbers turns before the picture on the right. */
+#aside:has(.qr.phone) ~ main #figure span { max-width: 112rem }

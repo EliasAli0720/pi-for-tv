@@ -1,0 +1,25 @@
+[Unit]
+Description=TV remote over Bluetooth, with its microphone
+After=bluetooth.service homecore-api.service
+
+[Service]
+# Needs root for the raw data of the remote and for the virtual keyboard. It can reach nothing but this computer and the home network.
+ExecStart=/usr/bin/python3 -u /opt/homecore/bluetooth-remote.py
+Restart=always
+RestartSec=3
+RuntimeDirectory=homecore-voice
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Not ProtectHome, because that hides /run/user too, where Chromium's pause button is.
+InaccessiblePaths=/home /root
+PrivateTmp=yes
+IPAddressDeny=any
+IPAddressAllow=localhost 192.168.0.0/16
+StateDirectory=homecore-tv
+StateDirectoryMode=0700
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

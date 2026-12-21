@@ -1,0 +1,16 @@
+[Unit]
+Description=TV remote over HDMI (%I)
+
+[Service]
+DynamicUser=yes
+SupplementaryGroups=video
+# Registers the Pi on the TV as a player, and says that it is the one on screen. Without a TV on this port the second step fails, which is fine.
+ExecStartPre=/usr/bin/cec-ctl -s -d/dev/%I --playback --osd-name HomeCore
+ExecStartPre=-/bin/sh -c 'a=$(cec-ctl -d/dev/%I | sed -n "s/.*Physical Address *: //p" | head -1); [ "$a" = f.f.f.f ] || cec-ctl -s -d/dev/%I --active-source phys-addr=$a'
+ExecStart=/usr/bin/cec-follower -n -d/dev/%I
+StandardOutput=null
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

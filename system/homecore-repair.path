@@ -1,0 +1,9 @@
+[Unit]
+Description=Watches for HomeCore asking to restart the screen or the Pi
+
+[Path]
+# homecore-api makes /run/homecore when it starts. Until then systemd watches /run for it.
+PathExists=/run/homecore/repair
+
+[Install]
+WantedBy=multi-user.target

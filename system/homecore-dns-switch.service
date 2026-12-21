@@ -1,0 +1,6 @@
+[Unit]
+Description=Applies the HomeCore ad filter switch
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart homecore-dns.service

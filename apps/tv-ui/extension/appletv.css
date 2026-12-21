@@ -1,0 +1,117 @@
+/* appletv.js uses the screen of music.css. Here only what films need: wide pictures, and the film on the whole screen. */
+#homecore.tv #rows section { height: 38rem }
+#homecore.tv #rows div { gap: 4rem }
+#homecore.tv #rows button, #homecore.tv #rows img { width: 40rem }
+#homecore.tv #rows img { height: 22.5rem }
+#homecore.tv #detail { grid-template-columns: 64rem 1fr }
+#homecore.tv #detail img { width: 64rem; height: 36rem }
+#homecore.tv #detail > div > p { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden }
+#homecore.tv #songs button { grid-template-columns: 1fr 40rem }
+#homecore.tv #songs span { text-align: right }
+#homecore.tv #results img { width: 16rem }
+
+#video { display: none; position: absolute; inset: 0; background: #000 }
+html[watching] #video { display: block }
+html[watching] #homecore > :not(#video) { display: none }
+#video video { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain }
+/* Apple TV only (appletv.js; this file is also loaded for the other services): its Skip Intro or Skip Recap while the film offers it. OK presses it, so it looks chosen. Not while the bar is open: OK belongs to the bar then. */
+#homecore-player .atv-skip { position: absolute; right: calc(var(--u) * 9.6); bottom: calc(var(--u) * 30); padding: calc(var(--u) * 1.4) calc(var(--u) * 2.6); border-radius: calc(var(--u) * 4); font-weight: 700; background: #fff; color: #000 }
+#homecore-player .atv-skip:empty, #homecore-player:has(.open) .atv-skip { display: none }
+
+/* Apple TV's own screens (appletv.js), laid out like Apple's TV app. Everything below is under .atv: the rules above are shared with netflix.js. */
+.atv [hidden] { display: none !important }
+.atv header { transition: opacity .25s }
+.atv:not(.root) header, .atv.deep header { opacity: 0 }
+.atv header nav { display: flex; gap: .8rem; margin-left: 1.6rem }
+.atv header nav button { padding: .9rem 2.6rem; border-radius: 4rem; color: #ffffffb8; font-weight: 650 }
+.atv header nav .sel { color: #fff; background: #ffffff2e }
+.atv header nav .on { background: #fff; color: #000 }
+
+/* The large picture: two layers that fade into each other. Fixed gradients keep the text readable, nothing is blurred. */
+.atv #stage { position: absolute; z-index: 0; inset: 0; opacity: 0; transition: opacity .35s }
+.atv #stage.shown { opacity: 1 }
+.atv #stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s }
+.atv #stage img.seen { opacity: 1 }
+.atv #stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000000e6, #00000099 38%, #0000 68%), linear-gradient(#0000 42%, #000000eb 90%), linear-gradient(#00000080, #0000 20%) }
+.atv #stage i { position: absolute; inset: 0; z-index: 1; background: #000; opacity: 0; transition: opacity .3s }
+.atv #stage.dim i { opacity: .72 }
+
+/* Featured titles at the top of a tab, and the top of a series or film */
+.atv #browse, .atv #product { position: absolute; inset: 0 }
+.atv .hero { position: absolute; left: 9.6rem; bottom: 27rem; width: 90rem; transition: opacity .25s }
+.atv .top { position: absolute; left: 9.6rem; top: 22rem; width: 96rem; transition: opacity .25s }
+.atv.deep .hero, .atv.deep .top { opacity: 0 }
+.atv .hero > img, .atv .top .logo { display: block; width: 64rem; height: 20rem; object-fit: contain; object-position: left bottom }
+.atv .top .logo { width: 72rem; height: 22rem }
+.atv .hero h1, .atv .top h1 { font-size: 7.2rem }
+.atv .hero .line { margin-bottom: 1.6rem; font-size: 2.6rem; font-weight: 700 }
+.atv .meta { margin-top: 2rem; font-size: 2.6rem; color: #ffffffcc }
+.atv .text { margin-top: 1.2rem; max-width: 82rem; color: #ffffffd9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.atv .top .text { -webkit-line-clamp: 3 }
+.atv .hero .buttons, .atv .top .buttons { margin-top: 3.4rem }
+.atv .top .note { min-height: 3.4rem; margin-top: 2rem; font-size: 2.6rem; color: #ffffffcc }
+.atv .dots { display: flex; gap: 1.2rem; margin-top: 3.4rem }
+.atv .dots i { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #ffffff59 }
+.atv .dots .sel { background: #fff }
+
+/* Rows. The row with the focus moves up under the top, the rows above it fade out. */
+.atv .lanes { position: absolute; top: 0; left: 9.6rem; right: 0; padding-top: 17rem; transition: transform .25s cubic-bezier(.2, .7, .2, 1) }
+.atv #browse .hero + .lanes { padding-top: 86rem }
+.atv #product .lanes { padding-top: 86rem }
+.atv #browse:not(:has(.hero)) .lanes:has(.head) { padding-top: 9rem }
+.atv .lanes section { padding-bottom: 4.4rem; transition: opacity .2s }
+.atv .lanes section.past { opacity: 0 }
+.atv .lanes h2 { height: 5.6rem; font-size: 3.2rem; font-weight: 700; font-stretch: 112%; white-space: nowrap }
+.atv .lanes section > div { display: flex; align-items: flex-start; gap: 3rem; transition: transform .25s cubic-bezier(.2, .7, .2, 1) }
+.atv .lanes button { flex: none; width: 38rem; opacity: .72; transition: transform .18s cubic-bezier(.2, .7, .2, 1), opacity .18s }
+.atv .lanes img { display: block; width: 100%; height: 21.4rem; border-radius: 1.6rem; background: #ffffff24; object-fit: cover }
+.atv .lanes b { display: block; margin-top: 1.2rem; font-size: 2.8rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.atv .lanes span { display: block; margin-top: .3rem; font-size: 2.4rem; color: #ffffffb8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity .18s }
+.atv .lanes .on { opacity: 1; transform: scale(1.05) }
+.atv .lanes .on img { box-shadow: 0 0 0 .6rem #fff }
+.atv .lanes .on span { opacity: 1 }
+.atv .meter { display: block; height: .6rem; margin-top: 1.2rem; border-radius: .6rem; background: #ffffff40; overflow: hidden }
+.atv .meter i { display: block; height: 100%; background: #fff; transform-origin: 0 0 }
+/* Top 10: posters with their place */
+.atv .lanes .chart button { display: grid; grid-template-columns: 10rem 21rem; width: 31rem }
+.atv .lanes .chart em { align-self: end; margin-right: -2.4rem; font-style: normal; font-size: 15rem; line-height: .76; font-weight: 800; font-stretch: 125%; letter-spacing: -.08em; text-align: right; color: #ffffffd9 }
+.atv .lanes .chart img { position: relative; height: 31.5rem }
+.atv .lanes .chart b { grid-column: 2; opacity: 0 }
+.atv .lanes .chart .on b { opacity: 1 }
+/* Apple's showcase: tall pictures, whole (1680 by 3636) */
+.atv .lanes .showcase button { width: 21rem }
+.atv .lanes .showcase img { height: 45.5rem }
+/* People are circles */
+.atv .lanes .people button { width: 18rem; text-align: center }
+.atv .lanes .people img { height: 18rem; border-radius: 50% }
+.atv .lanes .people b { font-size: 2.4rem }
+.atv .lanes .people span { font-size: 2.1rem }
+/* Seasons, and the episodes below them */
+.atv .lanes .pills { padding-bottom: 3rem }
+.atv .lanes .pills > div { gap: 1.6rem }
+.atv .lanes .pills button { width: auto; padding: 1.2rem 3rem; border-radius: 4rem; opacity: 1; color: #ffffffcc; font-weight: 700; background: linear-gradient(#ffffff30, #ffffff17); box-shadow: inset 0 .15rem .1rem #ffffff59, inset 0 0 0 .1rem #ffffff1f }
+.atv .lanes .pills .sel { color: #fff; background: #ffffff59 }
+.atv .lanes .pills .on { transform: none; background: #fff; color: #000 }
+.atv .lanes .episodes span { margin-top: 1.4rem; opacity: 1 }
+.atv .lanes .episodes b { margin-top: .2rem }
+.atv .lanes .episodes p { margin-top: .6rem; font-size: 2.3rem; line-height: 1.35; color: #ffffffb3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+/* A person's page */
+.atv .head { display: flex; align-items: center; gap: 5rem; padding: 0 9.6rem 5rem 0 }
+.atv .head img { flex: none; width: 24rem; height: 24rem; border-radius: 50%; object-fit: cover; background: #ffffff24 }
+.atv .head p { margin-top: 1.6rem; color: #ffffffcc; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden }
+
+/* Search: a grid of three on the right */
+.atv #found { position: relative; padding: 1.6rem; transition: transform .2s ease-out }
+.atv #found h2 { height: 6rem; font-size: 3.2rem; font-weight: 700; font-stretch: 112% }
+.atv #found > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem 2.6rem; margin-bottom: 4rem }
+.atv #found button { min-width: 0; opacity: .78; transition: transform .18s cubic-bezier(.2, .7, .2, 1), opacity .18s }
+.atv #found img { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 1.4rem; background: #ffffff24; object-fit: cover }
+.atv #found b, .atv #found span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.atv #found b { margin-top: 1rem; font-size: 2.6rem; font-weight: 650 }
+.atv #found span { font-size: 2.2rem; color: #ffffffb8 }
+.atv #found .on { opacity: 1; transform: scale(1.04) }
+.atv #found .on img { box-shadow: 0 0 0 .5rem #fff }
+.atv #found .words { padding: 2.2rem 2.6rem; border-radius: 2.4rem; background: linear-gradient(#ffffff30, #ffffff17); box-shadow: inset 0 .15rem .1rem #ffffff59, inset 0 0 0 .1rem #ffffff1f }
+.atv #found .words b { margin: 0 }
+.atv #found .words.on { transform: none; background: #fff; color: #000 }
+.atv #found p { max-width: 80rem; padding: 2rem 0; font-size: 3.4rem; line-height: 1.35; color: #ffffffcc }

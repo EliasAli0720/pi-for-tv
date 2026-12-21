@@ -1,0 +1,11 @@
+[Unit]
+Description=Switches all power saving off: Wi-Fi, USB, PCI and the processor's slow speed
+After=network.target systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for f in /sys/bus/usb/devices/*/power/control /sys/bus/pci/devices/*/power/control; do echo on > $f; done; echo -1 > /sys/module/usbcore/parameters/autosuspend; echo performance > /sys/module/pcie_aspm/parameters/policy; for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo performance > $f; done; iw dev wlan0 set power_save off'
+
+[Install]
+WantedBy=multi-user.target

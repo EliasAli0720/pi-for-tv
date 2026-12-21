@@ -1,0 +1,12 @@
+[Unit]
+Description=Hides the mouse pointer on the TV screen
+After=homecore-ui.service
+PartOf=homecore-ui.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/homecore/pointer.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=homecore-ui.service

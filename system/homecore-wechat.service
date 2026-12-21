@@ -1,0 +1,42 @@
+[Unit]
+Description=The box around wx, which connects HomeCore to WeChat
+ConditionPathExists=/usr/local/bin/wx
+After=homecore-api.service homecore-wechat-net.service
+Requires=homecore-wechat-net.service
+JoinsNamespaceOf=homecore-wechat-net.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/homecore/wechat.py /usr/local/bin/wx /run/homecore/wechat/door
+Restart=always
+RestartSec=10
+# Its own user and folder. It starts in an empty folder without network, and sees only what is listed here.
+DynamicUser=yes
+Group=homecore
+StateDirectory=homecore-wechat
+StateDirectoryMode=0700
+RuntimeDirectory=homecore-wechat
+RootDirectory=/opt/homecore/empty
+BindReadOnlyPaths=/usr /lib /etc/alternatives /etc/ld.so.cache /etc/localtime /run/homecore/wechat /opt/homecore/wechat.py
+# The network of homecore-wechat-net.service.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryMax=800M
+
+[Install]
+WantedBy=multi-user.target
