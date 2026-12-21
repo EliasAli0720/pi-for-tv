@@ -29,7 +29,7 @@ It was built for one family's living room and is shared as it is. It is not a pr
 - Netflix, Apple TV, Prime Video and Disney+ each get a TV screen that HomeCore draws over the service's website: profiles, rows, a page for each title with seasons and episodes, and search.
 - One player bar with the same buttons in all four: pause, 10 seconds back and forward, start over, next episode, episodes, audio, subtitles, speed. It shows the resolution that really arrives.
 - Your languages for sound and subtitles, chosen once for all four. Skipping intros, as a setting.
-- YouTube in its own TV layout, in 1080p.
+- YouTube in its own TV layout, up to 1080p.
 - Apple Music with a TV screen of its own, and a small player on the home screen. Spotify with its web player.
 - A keyboard on the screen for signing in. You use your own accounts, and HomeCore keeps no passwords.
 
@@ -88,7 +88,7 @@ Not every feature was tried on a real TV yet, see "Good to know".
 - **Family Voice uses unofficial programs** for WeChat (`wx`) and WhatsApp (`wacli`). They sign in like the desktop apps do. That is against the terms of both services, and an account can be blocked. Use an account made only for the TV, never your own. They run locked in, without network, see "Outside programs" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Keep it inside your home network.** The backend listens on port 8000 for the phone page. A stranger in your Wi-Fi gets only that page and the pairing call. Do not open the port to the internet.
 - **The ad filter does not remove the video ads of YouTube or Netflix.** Those come from the same addresses as the films.
-- **Built but not yet tried on a real TV:** the watchdog, the phone page with a real phone, Prime Video with an account, playback in Spotify, and a few buttons of the player bar (start over, next episode, episodes, skip intro).
+- **Built and tested on a computer, but not yet tried on a real TV:** the watchdog, the phone page with a real phone, pictures from the family groups, voice commands from the home screen, the children's shelf, photos while nobody uses the TV, TV time closing an app, Prime Video with an account, playback in Spotify, and a few buttons of the player bar (start over, next episode, episodes, skip intro).
 - Not built: smart home, ESP32 devices.
 
 ## The remote
