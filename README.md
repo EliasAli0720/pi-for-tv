@@ -4,38 +4,81 @@ Pi for TV turns a Raspberry Pi 4 into a TV box for a family. You plug the Pi int
 
 The software itself is called **HomeCore**. That is the name on the TV, in the commands and in the files. Pi for TV, or PiTV, is HomeCore on a Raspberry Pi behind your television.
 
+**It is a custom build.** HomeCore was written from scratch for this. It is not Kodi, LibreELEC or Android TV, not a skin or add-on for one of them, and not a fork of another project. Under it there is only a stock Raspberry Pi OS with its Chromium browser and a few Debian packages. Everything you see on the TV is HomeCore's own code in this repository: the home screen, the streaming screens, the player bar, the keyboard on the screen and the page for phones.
+
 It was built for one family's living room and is shared as it is. It is not a product with support. It works in any country, also in mainland China, see "In any country" below. Read "Good to know" before you start.
 
-## What it does
+## Features
 
-**A home screen for the remote.** Six tabs: Home, Entertainment, HomeCore, Focus, Network and Settings. Arrows, OK and Back are enough for everything. Every tab, line and button has a sign, so a child who cannot read yet finds the way.
+**Home screen**
 
-**Streaming with a TV screen instead of a website.**
+- Six tabs: Home, Entertainment, HomeCore, Focus, Network and Settings.
+- Arrows, OK and Back are enough for everything. Every tab, line and button has a sign, so a child who cannot read yet finds the way.
+- Tiles for the apps. You choose their order and which ones show.
+- Weather next to the clock, for the place you choose.
+- The family calendar, from a calendar link.
+- How many sleeps until a festival or a birthday.
+- Continue watching, across the streaming apps.
+- A shelf of pictures for the children: one press starts their favourite.
+- Photos while nobody uses the TV.
+- One search for all apps and your own media, by letters or by voice.
+- Family mode hides Focus and Network.
 
-| Service | What you get |
-|---|---|
-| Netflix, Apple TV, Prime Video, Disney+ | HomeCore draws its own TV screen over the service's page: profiles, rows, a page for each title with seasons and episodes, search by letters or by voice, and one player bar with the same buttons in all four (pause, jump 10 seconds, start over, next episode, episodes, audio, subtitles, speed) |
-| Apple Music | The same idea for music, and a small player on the home screen |
-| YouTube | YouTube's own TV layout, which is made for remotes |
-| Spotify | Its web player, with the small player on the home screen |
+**Streaming**
 
-You sign in with your own accounts, on the TV, with a keyboard on the screen. HomeCore keeps no passwords.
+- Netflix, Apple TV, Prime Video and Disney+ each get a TV screen that HomeCore draws over the service's website: profiles, rows, a page for each title with seasons and episodes, and search.
+- One player bar with the same buttons in all four: pause, 10 seconds back and forward, start over, next episode, episodes, audio, subtitles, speed. It shows the resolution that really arrives.
+- Your languages for sound and subtitles, chosen once for all four. Skipping intros, as a setting.
+- YouTube in its own TV layout, in 1080p.
+- Apple Music with a TV screen of its own, and a small player on the home screen. Spotify with its web player.
+- A keyboard on the screen for signing in. You use your own accounts, and HomeCore keeps no passwords.
 
-**Your own media.** Films, music, photos and family videos from a folder on the Pi. Photos of this day in other years show up by themselves.
+**Ad filtering**
 
-**Family Voice.** A child holds the microphone button, talks, and the message goes to a family chat group in WeChat or WhatsApp. The answers play on the TV. The pages have faces and signs, no text. The TV is a member of the group with an account of its own.
+- In the TV browser: requests to 90,634 ad and tracker addresses are stopped on the websites the TV opens.
+- For the whole home: the same list as a DNS filter on the Pi. A phone or computer that you set to use the Pi as its DNS gets it too. Its lookups leave the home encrypted.
+- One switch on the TV (Network, Ad filtering), to turn it off if a website does not work.
+- It counts what was stopped today, on the TV and at home.
+- No list of visited addresses is kept, only the number per day.
+- On YouTube, Skip is pressed as soon as the button appears.
+- The list is made from EasyList and EasyPrivacy, and `system/make-adlist.py` makes it again.
+- Its limit: ads inside the videos of YouTube and Netflix stay. They come from the same addresses as the videos.
 
-**A page for phones.** Scan a code on the TV, and your phone gets a page from the Pi, in the home network only: send photos and videos to the TV, type for the TV, set TV time.
+**Your own media**
 
-**TV time.** A timer ("30 more minutes") and a time for each day. When it runs out, the streaming app closes and the TV says why.
+- Films, music, photos and family videos from a folder on the Pi. A film continues where you stopped.
+- Photos of this day in other years show up by themselves.
+- AirDrop to a Mac at home can pass pictures, music and videos on to the TV.
 
-**Small things on the home screen.** Weather, the family calendar, how many sleeps until a special day, "continue watching", a shelf of pictures for the children, photos while nobody uses the TV.
+**Family Voice**
 
-**Focus.** Focus sessions and breaks, tasks and habits.
+- A child holds the microphone button and talks. The message goes to a family chat group in WeChat or WhatsApp, and the answers play on the TV.
+- The pages have faces, bubbles and signs, no text.
+- Pictures sent to the group show up in the TV's photos.
+- The TV is a member of the group with an account of its own.
 
-**Network.** An ad and tracker filter in the TV browser, and the same list as a DNS filter that other devices at home can use. The Network tab says in plain words what works and what does not.
+**Phones**
 
-**It looks after itself.** A daily backup of its database, a watchdog that restarts a stuck screen, and a page in Settings that shows the Pi's health.
+- Scan a code on the TV, and your phone gets a page from the Pi, in the home network only.
+- Send photos and videos to the TV, type words for the TV, add tasks, set TV time.
+
+**TV time**
+
+- A timer ("30 more minutes") and a time for each day.
+- When it runs out, the streaming app closes and the TV says why.
+- Bedtime turns the TV off after some minutes (with the Samsung remote set up).
+
+**Focus**
+
+- Focus sessions with breaks, tasks, and habits with their streaks.
+
+**Network and system**
+
+- The Network tab measures the connection and says in one sentence what works and what to do. It has a speed test and a list of outages.
+- A daily backup of the database.
+- A watchdog that restarts a screen that stopped answering, and a page in Settings with the Pi's temperature, memory and storage, where you can restart the screen or the Pi.
+
+Not every feature was tried on a real TV yet, see "Good to know".
 
 ## Good to know
 
@@ -45,7 +88,29 @@ You sign in with your own accounts, on the TV, with a keyboard on the screen. Ho
 - **Family Voice uses unofficial programs** for WeChat (`wx`) and WhatsApp (`wacli`). They sign in like the desktop apps do. That is against the terms of both services, and an account can be blocked. Use an account made only for the TV, never your own. They run locked in, without network, see "Outside programs" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Keep it inside your home network.** The backend listens on port 8000 for the phone page. A stranger in your Wi-Fi gets only that page and the pairing call. Do not open the port to the internet.
 - **The ad filter does not remove the video ads of YouTube or Netflix.** Those come from the same addresses as the films.
+- **Built but not yet tried on a real TV:** the watchdog, the phone page with a real phone, Prime Video with an account, playback in Spotify, and a few buttons of the player bar (start over, next episode, episodes, skip intro).
 - Not built: smart home, ESP32 devices.
+
+## The remote
+
+There is no mouse and no keyboard on the sofa. Everything works with six buttons, and there are three ways to press them.
+
+| Way | What you do | What works |
+|---|---|---|
+| **The TV's own remote** | Nothing to pair. Switch on HDMI-CEC in the TV's settings (Samsung: Anynet+, LG: Simplink, Sony: Bravia Sync). The TV then passes its remote's buttons to the Pi over the HDMI cable | Arrows, OK and Back, with a Samsung TV. Other TVs may pass more or fewer buttons. The Home button stays with the TV, so hold Back for a second to return to HomeCore from an app |
+| **A Samsung Smart Remote paired with the Pi** | Pair the remote with the Pi over Bluetooth instead of with the TV, see [docs/INSTALL.md](docs/INSTALL.md#samsung-smart-remote-over-bluetooth) | All of the above, and Home, Play/Pause, the TV's volume, and the **microphone**: hold its button to search by voice or to record a voice message. The TV's own menus keep working with the same remote |
+| **Anything that types like a keyboard** | Plug in or pair a keyboard, or a remote that acts as one | The screens listen to normal keys: the arrow keys, Enter for OK, Escape for Back, Home, and the media keys. The tests press exactly these keys. No particular USB remote was tried |
+
+| Button | What it does |
+|---|---|
+| Arrows | Move. Holding one keeps moving |
+| OK | Open, choose, play or pause |
+| Back | One step back. In a streaming app, holding it for a second returns to HomeCore |
+| Home | Back to HomeCore's home screen from anywhere |
+| Play/Pause | Pauses and continues music and films |
+| Microphone (Samsung remote) | Hold and talk: a search in a streaming app, a voice message on a family circle's page |
+
+To type, a keyboard comes up on the screen wherever a service asks for an email, a password or a search. A paired phone can type for the TV too. Volume and power stay with the TV.
 
 ## In any country, also in mainland China
 
@@ -70,7 +135,7 @@ Apple Music, WeChat and the Pi's updates go directly. When the other computer sl
 | Cooling | A small fan. Without one the Pi reached 83 °C under load, with one 58 °C |
 | microSD card | 32 GB or more, a good brand, or a USB SSD |
 | Power supply and micro-HDMI cable | The official 5 V 3 A supply. The TV on either HDMI port |
-| A TV with HDMI | 1080p at 60 Hz. With HDMI-CEC switched on (Samsung calls it Anynet+), the TV's own remote controls HomeCore |
+| A TV with HDMI | 1080p at 60 Hz. With HDMI-CEC switched on, the TV's own remote controls HomeCore, see "The remote" |
 | A computer for the install | macOS or Linux with `ssh`, `rsync` and `git`. Windows with WSL should work, but was not tried |
 | Your home network | Wi-Fi or cable. In mainland China also a computer at home that runs your proxy program, see "In any country" |
 | Optional: a Samsung Smart Remote | Paired with the Pi over Bluetooth it also gives the microphone for voice search and voice messages |
@@ -140,11 +205,15 @@ Rules:
 
 ## How it is built
 
+A custom build on a stock system. Underneath: Raspberry Pi OS (64-bit, with desktop), its Chromium with Widevine, and Debian packages such as FastAPI, SQLite, ffmpeg and dnscrypt-proxy. No media center, no Android, no Docker. On top of that, all of this is HomeCore's own code:
+
 - `apps/api/`: the backend. FastAPI and SQLite, one Python file per module, one process.
 - `apps/tv-ui/ui/`: the TV interface and the phone page. Plain JavaScript, no build step.
 - `apps/tv-ui/extension/`: the browser extension with the streaming screens and the ad filter.
 - `system/`: the services that run on the Pi and the scripts that install them.
 - `tests/`: scripts that drive the screens, most of them without an account.
+
+Only three optional parts use programs from others, and each runs locked in without network: `wx` for WeChat, `wacli` for WhatsApp and the speech engine sherpa-onnx for voice search.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together, [docs/MODULE_GUIDE.md](docs/MODULE_GUIDE.md) is what to read before changing code, [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) has the rules for the screens, and [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md) the backend's calls. [AGENTS.md](AGENTS.md) has the rules for coding agents.
 

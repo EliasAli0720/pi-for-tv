@@ -211,7 +211,7 @@ Remove: on the Pi stop and disable the services (`systemctl list-unit-files 'hom
 | The TV stays black | The TV may not show the mode the Pi chose. `~/.config/kanshi/config` on the Pi sets 1080p at 60 Hz. Try the Pi's other HDMI port |
 | The desktop shows, not HomeCore | `systemctl --user status homecore-ui` on the Pi. It waits for the backend: `systemctl status homecore-api` |
 | No sound | Sound goes to the HDMI port with the cable. A port that was never used starts quiet: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7` |
-| The TV's remote does nothing | HDMI-CEC is off in the TV's settings, or the TV does not pass arrows on. `systemctl status homecore-remote@cec0 homecore-remote@cec1` |
+| The TV's remote does nothing | HDMI-CEC is off in the TV's settings, or the TV does not pass arrows on. `systemctl status homecore-remote@cec0 homecore-remote@cec1`. A keyboard on the Pi works meanwhile: arrow keys, Enter, Escape. "The remote" in the README has the three ways |
 | A film does not start, the service says the browser is not supported | Widevine is missing: `dpkg -l libwidevinecdm0` |
 | A window asks for a keyring password | A Chromium was started without `--password-store=basic`. HomeCore's own browser has it |
 | A streaming app shows the service's website instead of the TV screen | The service changed its site. The tests in `tests/` show which part broke |

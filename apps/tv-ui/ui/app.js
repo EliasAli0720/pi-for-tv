@@ -53,7 +53,8 @@ const FOREIGN = ['mac_off', 'clashx_off', 'vpn_down', 'domestic_only'], ALL = ['
 const why = app => [...(about(app.name).direct ? [] : FOREIGN), ...ALL].includes(state.network?.verdict) ? summary() : null;
 
 // A family picture, or the Earth photo of the section if there are none. It fades in when it is completely loaded.
-const photo = () => picture ? `family/${picture}` : scene.photo;
+let named = 'homecore';                               // a page that names no photo keeps the one of its section
+const photo = () => picture ? `family/${picture}` : named = scene.photo ?? named;
 function sky() {
   const show = $('#sky img.show');
   if (show?.dataset.photo === photo()) return glass();

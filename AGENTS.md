@@ -1,6 +1,6 @@
 # Pi for TV (HomeCore): notes for coding agents
 
-Pi for TV turns a Raspberry Pi 4 into a family TV box. The software is called HomeCore, and PiTV is its television interface. The Pi runs a small backend and shows a web interface in fullscreen Chromium. Streaming services run in the same browser, and an extension draws a TV screen over each service's own page so that a remote is enough.
+Pi for TV turns a Raspberry Pi 4 into a family TV box. The software is called HomeCore, and PiTV is its television interface. It is a custom build: not Kodi, Android TV or a fork of another project, only HomeCore's own code on a stock Raspberry Pi OS. The Pi runs a small backend and shows a web interface in fullscreen Chromium. Streaming services run in the same browser, and an extension draws a TV screen over each service's own page so that a remote is enough.
 
 Read `README.md` for what it does, `docs/INSTALL.md` for the install and `docs/MODULE_GUIDE.md` before you change code.
 
