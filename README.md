@@ -132,6 +132,6 @@ Rules:
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The same file lists what comes from others: the font Mona Sans, the NASA photographs behind the tabs, the ad lists made from EasyList and EasyPrivacy, and the logos of the services, which are trademarks of their owners.
+MIT, see [LICENSE](LICENSE). [NOTICE.md](NOTICE.md) lists what comes from others and keeps its own terms: the font Mona Sans, the NASA photographs behind the tabs, the ad lists made from EasyList and EasyPrivacy, and the logos of the services, which are trademarks of their owners.
 
 HomeCore is not affiliated with Netflix, Google, Apple, Amazon, Disney, Spotify, Samsung, Tencent, Meta or Raspberry Pi.
