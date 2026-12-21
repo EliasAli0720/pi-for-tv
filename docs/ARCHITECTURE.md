@@ -125,7 +125,7 @@ Planned once, not in the code:
 - MQTT, and ESP32 devices for Family Voice and Focus.
 - Smart home with Home Assistant.
 - A voice page of HomeCore's own for relatives outside the home, and a Focus agent on a computer.
-- A proxy or VPN client on the Pi itself. The Pi can use an HTTP proxy on another computer at home, see "A proxy" in INSTALL.md.
+- A proxy or VPN client on the Pi itself. The Pi can use an HTTP proxy on another computer at home, see "Your country" in INSTALL.md.
 - Android TV. HomeCore needs a computer that is always on and runs servers, and Android TV is built to show one app and stops background processes (the "phantom process killer" since Android 12). So the Pi runs Raspberry Pi OS. Android TV inside it (Waydroid) was tried in December 2026 and removed: the arm64 build has no Widevine, so Netflix and Apple TV cannot play. See STREAMING_COMPATIBILITY.md.
 
 ## Sources

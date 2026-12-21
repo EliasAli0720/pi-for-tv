@@ -23,8 +23,8 @@ The user that the Imager makes may use `sudo` without a password. `install.sh` a
 You need `git`, `ssh` and `rsync` (macOS and Linux have them).
 
 ```sh
-git clone https://github.com/EliasAli0720/homecore-tv.git
-cd homecore-tv
+git clone https://github.com/EliasAli0720/pi-for-tv.git
+cd pi-for-tv
 cp system/local.env.example system/local.env
 ```
 
@@ -33,7 +33,7 @@ cp system/local.env.example system/local.env
 | Line | Meaning |
 |---|---|
 | `PI=pi@homecore.local` | How you reach the Pi with SSH: `user@host`, or a name from your `~/.ssh/config` |
-| `PROXY_HOST=proxy.local` | Optional. The name of a computer at home whose HTTP proxy the TV uses, see "A proxy" below |
+| `PROXY_HOST=proxy.local` | Optional. The name of a computer at home whose HTTP proxy the TV uses, see "Your country" below |
 
 ## 3. First install
 
@@ -113,15 +113,7 @@ Each fetches one release with a fixed checksum and installs it on the Pi, where 
 
 `homecore-dns` answers DNS on port 53 and refuses the names of ad and tracker servers. To use it, set the Pi's address as the DNS server on a device, or in your router for everybody. Give the Pi a fixed address first. Start with one device: when the Pi is off, devices that use it have no internet.
 
-The filter asks the two DNS services named under `[static]` in `system/ads/dnscrypt-proxy.toml`. They were chosen for the network HomeCore was built in. Replace them with services near you. [dnscrypt.info/public-servers](https://dnscrypt.info/public-servers) lists them with their stamps.
-
-### A proxy
-
-Where some services only work through an HTTP proxy, the TV can use one that runs on another computer at home.
-
-1. In `system/local.env` set `PROXY_HOST=` to that computer's name, for example `PROXY_HOST=mymac.local`. After the next `system/deploy.sh` a small service keeps its address known on the Pi, also when the router gives it a new one.
-2. In `system/50-pitv-proxy` fill in the name of your Wi-Fi and the proxy's address and port. Copy it to the Pi and install it: `scp system/50-pitv-proxy <pi>:` and `ssh <pi> sudo install -m 755 50-pitv-proxy /etc/NetworkManager/dispatcher.d/`.
-3. Restart the Pi. While it is on that Wi-Fi, the TV browser uses the proxy. The Network tab shows whether the route works.
+The filter asks two DNS services in China. Outside China replace them, see "In other countries" below.
 
 ### AirDrop from a Mac
 
@@ -141,13 +133,78 @@ The home screen can show your own pictures behind the text, and Family Voice sho
 
 They are written to `apps/tv-ui/ui/img/family` and `faces`, which Git ignores. A picture for a circle of Family Voice is a square file of 640 pixels, `apps/tv-ui/ui/img/circles/<name>.jpg`.
 
-## 6. Update and remove
+## 6. Your country
+
+HomeCore works in any country. It was built on a home network in mainland China. So two things depend on where you live: whether the streaming services need a proxy, and a few addresses that were chosen for China.
+
+### In mainland China, or wherever the services need a proxy
+
+YouTube, Netflix, Disney+, Prime Video, Apple TV and Spotify do not load directly there. The Pi runs no VPN itself. It uses the HTTP proxy of another computer at home, which runs your proxy program with your own subscription. This is the setup HomeCore is used with every day.
+
+1. **The proxy's computer.** A computer at home that stays on, with ClashX, Clash Verge, v2rayN or another program that offers an HTTP proxy. In the program switch on the connections from the home network ("Allow LAN", in ClashX "Allow connect from Lan") and note its HTTP port, often 7890. Check it from the Pi:
+
+   ```sh
+   ssh <pi> "curl -s -m 8 -o /dev/null -w '%{http_code}\n' -x http://<computer>.local:7890 http://www.google.com/generate_204"
+   ```
+
+   It answers `204`.
+
+2. **Tell HomeCore the computer's name.** Write `PROXY_HOST=<computer>.local` into `system/local.env` and run `system/deploy.sh`. A small service on the Pi (`homecore-mac`) then keeps that computer's address known, also when the router gives it a new one or the Wi-Fi does not pass its name on.
+
+3. **Use the proxy on your Wi-Fi.** In `system/50-pitv-proxy` fill in `SSID` (the name of your Wi-Fi) and `PROXY` (`http://<computer>.local:7890`). Then:
+
+   ```sh
+   scp system/50-pitv-proxy <pi>:
+   ssh <pi> sudo install -m 755 50-pitv-proxy /etc/NetworkManager/dispatcher.d/
+   ssh <pi> sudo reboot
+   ```
+
+   While the Pi is on that Wi-Fi, the TV browser and the Pi's programs use the proxy. On any other network they do not. The script watches Wi-Fi only: with a network cable, change `wlan0` in it.
+
+4. **A fast server for video.** Smooth 1080p needs about 5 Mbit/s. In your proxy program, send the streaming services through your fastest server. Their domains:
+
+   ```text
+   netflix.com netflix.net nflxext.com nflximg.com nflximg.net nflxso.net nflxvideo.net
+   youtube.com youtu.be youtube-nocookie.com googlevideo.com ytimg.com ggpht.com youtubei.googleapis.com
+   disneyplus.com disney-plus.net dssott.com bamgrid.com registerdisney.go.com
+   primevideo.com amazonvideo.com aiv-cdn.net aiv-delivery.net pv-cdn.net media-amazon.com
+   tv.apple.com hls.itunes.apple.com hls-amt.itunes.apple.com np-edge.itunes.apple.com play-edge.itunes.apple.com uts-api.itunes.apple.com
+   spotify.com scdn.co spotifycdn.com pscdn.co
+   speed.cloudflare.com
+   ```
+
+   The last one is HomeCore's own speed test, so it measures the same route: on the TV open Network, then Speed.
+
+5. **What goes directly**, so it is faster and still works while the other computer sleeps: Apple Music (the list `BYPASS` in `50-pitv-proxy`), the update servers of Debian and Raspberry Pi, the addresses at home, and WeChat, whose box never uses the proxy.
+
+Good to know:
+
+- Everything foreign stops when the proxy's computer sleeps. Switch its sleep off.
+- The Network tab measures instead of guessing, once a minute: the router, a domestic site, the proxy's port, a foreign site through it. It says the cause in one sentence: "The Mac does not answer", "ClashX is not running", "The VPN does not answer" or "Only domestic sites work". The words name a Mac and ClashX because HomeCore was built with those. With another computer or program they mean yours.
+- The services show the catalogue of the country where your route ends.
+- The ad filter for the home asks two DNS services in China, AliDNS and DNSPod, so nothing has to be changed for it. They do not give true addresses for foreign sites that are blocked, so a phone that uses the Pi as its DNS still needs its own route for those.
+- Whether you may use such a proxy depends on the rules where you live. That is yours to check.
+
+### In other countries
+
+Leave `PROXY_HOST` empty and do not install `system/50-pitv-proxy`: the services load directly. The tests cover this path, but it was not tried on a real Pi yet. Four things were chosen for China:
+
+| What | Where | What to do |
+|---|---|---|
+| The DNS services of the ad filter for the home | `server_names`, `bootstrap_resolvers`, `netprobe_address` and `[static]` in `system/ads/dnscrypt-proxy.toml` | Put in two services near you. [dnscrypt.info/public-servers](https://dnscrypt.info/public-servers) lists them with their stamps. Do this before a device uses the Pi as its DNS |
+| The address of the Apple Music tile | `/cn/` in `apps/tv-ui/ui/apps.js` and in `MUSIC` in `apps/tv-ui/extension/background.js` | Your country's code, such as `/us/`. The music itself already comes from the store of your account |
+| The sites the Network tab asks | `DOMESTIC` in `apps/api/network.py` | Optional: a site in your country that answers with status 204. "The internet works" shows as soon as Google answers |
+| The cities for the weather | Settings, Home screen on the TV | Nothing in the code: search for your place. The 30 largest cities of China are only listed first |
+
+The Network tab speaks of foreign sites, a VPN and a Mac. Without a proxy, what you see in practice is "The internet works", "No internet" or "No home network".
+
+## 7. Update and remove
 
 Update: `git pull`, then `system/deploy.sh`.
 
 Remove: on the Pi stop and disable the services (`systemctl list-unit-files 'homecore*'` shows them, also with `--user`), delete `/opt/homecore`, the service files in `/etc/systemd/system` and `~/.config/systemd/user`, and `/etc/chromium/policies/managed/homecore.json`. Your media stays in `/srv/homecore`, the database in `/var/lib/homecore`.
 
-## 7. When something does not work
+## 8. When something does not work
 
 | What you see | What to check |
 |---|---|

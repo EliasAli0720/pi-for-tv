@@ -1,8 +1,10 @@
-# HomeCore
+# Pi for TV
 
-HomeCore turns a Raspberry Pi 4 into a TV box for a family. You plug the Pi into the TV, and the TV shows one home screen that works with a normal remote: Netflix, YouTube, Disney+, Prime Video, Apple TV and Apple Music, your own films and photos, voice messages between a child and the grandparents, a timer for TV time, and an ad filter for the home.
+Pi for TV turns a Raspberry Pi 4 into a TV box for a family. You plug the Pi into the TV, and the TV shows one home screen that works with a normal remote: Netflix, YouTube, Disney+, Prime Video, Apple TV and Apple Music, your own films and photos, voice messages between a child and the grandparents, a timer for TV time, and an ad filter for the home.
 
-It was built for one family's living room and is shared as it is. It is not a product with support. Read "Good to know" before you start.
+The software itself is called **HomeCore**. That is the name on the TV, in the commands and in the files. Pi for TV, or PiTV, is HomeCore on a Raspberry Pi behind your television.
+
+It was built for one family's living room and is shared as it is. It is not a product with support. It works in any country, also in mainland China, see "In any country" below. Read "Good to know" before you start.
 
 ## What it does
 
@@ -45,6 +47,21 @@ You sign in with your own accounts, on the TV, with a keyboard on the screen. Ho
 - **The ad filter does not remove the video ads of YouTube or Netflix.** Those come from the same addresses as the films.
 - Not built: smart home, ESP32 devices.
 
+## In any country, also in mainland China
+
+HomeCore works wherever you live. It was built on a home network in mainland China, where YouTube, Netflix, Disney+, Prime Video, Apple TV and Spotify load only through a proxy. That setup is the one in daily use.
+
+**Where the services load directly** (most countries): install as described above and leave `PROXY_HOST` empty. A few addresses were chosen for China, the DNS services of the ad filter above all. "In other countries" in [docs/INSTALL.md](docs/INSTALL.md#6-your-country) lists the four places. This path is covered by the tests, but was not tried on a real Pi yet.
+
+**In mainland China:** the Pi runs no VPN itself. It uses the HTTP proxy of another computer at home.
+
+1. On a computer at home that stays on, run your proxy program (ClashX, Clash Verge, v2rayN or another, with your own subscription) and allow connections from the home network ("Allow LAN").
+2. Write that computer's name into `system/local.env` as `PROXY_HOST=`, and run `system/deploy.sh`.
+3. Put the name of your Wi-Fi and the proxy's address into `system/50-pitv-proxy`, install it on the Pi and restart the Pi.
+4. In the proxy program, send the streaming services through your fastest server. 1080p needs about 5 Mbit/s, and the Network tab on the TV measures it.
+
+Apple Music, WeChat and the Pi's updates go directly. When the other computer sleeps or the proxy program is closed, the Network tab says so in one sentence. The commands, the list of domains and the details are in ["In mainland China"](docs/INSTALL.md#6-your-country) of the install guide. Whether you may use such a proxy depends on the rules where you live.
+
 ## What you need
 
 | | |
@@ -55,7 +72,7 @@ You sign in with your own accounts, on the TV, with a keyboard on the screen. Ho
 | Power supply and micro-HDMI cable | The official 5 V 3 A supply. The TV on either HDMI port |
 | A TV with HDMI | 1080p at 60 Hz. With HDMI-CEC switched on (Samsung calls it Anynet+), the TV's own remote controls HomeCore |
 | A computer for the install | macOS or Linux with `ssh`, `rsync` and `git`. Windows with WSL should work, but was not tried |
-| Your home network | Wi-Fi or cable. Some services need an HTTP proxy on some networks. HomeCore can use one that runs on another computer at home |
+| Your home network | Wi-Fi or cable. In mainland China also a computer at home that runs your proxy program, see "In any country" |
 | Optional: a Samsung Smart Remote | Paired with the Pi over Bluetooth it also gives the microphone for voice search and voice messages |
 
 ## Install
@@ -65,8 +82,8 @@ You sign in with your own accounts, on the TV, with a keyboard on the screen. Ho
 2. **Get HomeCore on your computer.**
 
    ```sh
-   git clone https://github.com/EliasAli0720/homecore-tv.git
-   cd homecore-tv
+   git clone https://github.com/EliasAli0720/pi-for-tv.git
+   cd pi-for-tv
    cp system/local.env.example system/local.env
    ```
 
@@ -84,7 +101,7 @@ You sign in with your own accounts, on the TV, with a keyboard on the screen. Ho
 
 Later, to update: `git pull`, then `system/deploy.sh`. It restarts the screen, so do it when nobody is watching.
 
-The details, the optional parts (Samsung remote, Family Voice, voice search, ad filter for the whole home, proxy, AirDrop from a Mac, your family pictures) and what to do when something does not work are in [docs/INSTALL.md](docs/INSTALL.md).
+The details, the optional parts (Samsung remote, Family Voice, voice search, ad filter for the whole home, AirDrop from a Mac, your family pictures), the setup for your country and what to do when something does not work are in [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Try it without a Pi
 
@@ -101,15 +118,16 @@ Open `http://localhost:8101/?sample` in Chrome. The arrow keys are the remote, E
 If you use a coding agent such as Claude Code or Codex, clone this repository, start the agent in its folder and paste this. Fill in the lines at the top first.
 
 ```text
-Install HomeCore (this repository) on my Raspberry Pi 4 and get it running on my TV.
+Install Pi for TV (HomeCore, this repository) on my Raspberry Pi 4 and get it running on my TV.
 
 My setup:
 - Raspberry Pi OS (64-bit, with desktop) is already on the Pi's card: yes / no
 - How to reach the Pi with ssh (user@host): 
 - My TV's brand, and the remote I want to use (the TV's own remote, or a Samsung Smart Remote paired with the Pi): 
-- Optional parts I want (ad filter for the whole home, Family Voice with WeChat or WhatsApp, voice search, a proxy on another computer, my family pictures): 
+- My country, and whether Netflix and YouTube load directly there or need a proxy (if a proxy: the computer at home that runs it, and its port): 
+- Optional parts I want (ad filter for the whole home, Family Voice with WeChat or WhatsApp, voice search, my family pictures): 
 
-Read README.md, docs/INSTALL.md and AGENTS.md first. Then install step by step and check each step before the next one.
+Read README.md, docs/INSTALL.md (also "Your country") and AGENTS.md first. Then install step by step and check each step before the next one.
 
 Rules:
 - Do the work yourself over ssh. Ask me only for things I must do with my hands (putting the system on the card, cables, buttons on the remote), for passwords and sign-ins, and before anything that cannot be undone.

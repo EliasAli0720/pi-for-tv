@@ -1,6 +1,6 @@
-# HomeCore: notes for coding agents
+# Pi for TV (HomeCore): notes for coding agents
 
-HomeCore turns a Raspberry Pi 4 into a family TV box. PiTV is its television interface. The Pi runs a small backend and shows a web interface in fullscreen Chromium. Streaming services run in the same browser, and an extension draws a TV screen over each service's own page so that a remote is enough.
+Pi for TV turns a Raspberry Pi 4 into a family TV box. The software is called HomeCore, and PiTV is its television interface. The Pi runs a small backend and shows a web interface in fullscreen Chromium. Streaming services run in the same browser, and an extension draws a TV screen over each service's own page so that a remote is enough.
 
 Read `README.md` for what it does, `docs/INSTALL.md` for the install and `docs/MODULE_GUIDE.md` before you change code.
 
@@ -17,7 +17,7 @@ Read `README.md` for what it does, `docs/INSTALL.md` for the install and `docs/M
 ## Installing it for somebody
 
 1. Ask the person for what only they can do: put Raspberry Pi OS on the card, plug in cables, press buttons on the remote, type passwords and sign in to services.
-2. Write the SSH name of their Pi into `system/local.env` (copy `system/local.env.example`). That file is never committed.
+2. Write the SSH name of their Pi into `system/local.env` (copy `system/local.env.example`). That file is never committed. Ask which country they are in: where the streaming services need a proxy, as in mainland China, follow "Your country" in `docs/INSTALL.md`, and elsewhere change the four places it lists.
 3. Run `system/install.sh` from their computer. It installs Debian packages, sets up the desktop and runs `system/deploy.sh`.
 4. Check: `ssh <pi> 'curl -s localhost:8000/api/system; systemctl is-active homecore-api; systemctl --user is-active homecore-ui'`.
 5. Say plainly what you tested, what you only installed, and what is left for the person.
