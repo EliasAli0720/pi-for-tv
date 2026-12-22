@@ -1,6 +1,8 @@
 """The Samsung remote paired with the Pi over Bluetooth: buttons, TV volume and the microphone.
 The buttons go to the TV over the network, as if the remote were paired with it. The TV keeps them for its own screens and menus.
 If HomeCore fills the screen, the TV hands them to the Pi over HDMI (homecore-remote@.service). So nothing here has to know which menu is open.
+That way takes about a tenth of a second. While a button that the TV just handed over proves that no menu is open, the next ones go straight to
+HomeCore, see straight().
 
 BlueZ shows the remote as a hidraw device. Its buttons are in a report that Linux does not know, so they become normal keys here.
 The microphone opens only after a command, while its button is held. Commands and sound format are from
@@ -14,7 +16,7 @@ import dbus
 from websockets.asyncio.client import connect        # not the one in websockets.sync: with TLS it hangs in about every fourth call here
 
 NAME = 'Smart Control'                                # what Samsung's remotes call themselves
-KEYS = {0x60: 103, 0x61: 108, 0x65: 105, 0x62: 106, 0x68: 28, 0x58: 158, 0x79: 102, 0xB9: 164}      # up, down, left, right, OK, Back, Home, Play/Pause.
+KEYS = {0x60: 103, 0x61: 108, 0x65: 105, 0x62: 106, 0x68: 28, 0x58: 158, 0x79: 102, 0xB9: 164, 'quick': 67}      # up, down, left, right, OK, Back, Home, Play/Pause, and F9 for Play/Pause held: the quick menu (extension/quick.js).
 # Home is the plain key: the browser's own Home key opens Google.
 VOLUME = {0x07: 'volume-up', 0x0B: 'volume-down', 0x0F: 'mute'}
 TV_KEYS = {0x60: 'KEY_UP', 0x61: 'KEY_DOWN', 0x65: 'KEY_LEFT', 0x62: 'KEY_RIGHT', 0x68: 'KEY_ENTER', 0x58: 'KEY_RETURN', 0x79: 'KEY_HOME',
@@ -54,26 +56,40 @@ OWN = '0.0.0.0'                                       # the address of the TV it
 here = showing = ''                                   # the address of the Pi, and of what the TV shows, as far as it told
 handed = 0                                            # when the TV last handed a button to the Pi
 ONCE = ('KEY_UP', 'KEY_DOWN', 'KEY_LEFT', 'KEY_RIGHT', 'KEY_ENTER', 'KEY_RETURN')      # in HomeCore one press of these is one step, however long it lasts
-down_name, down_at, asked, taken = None, 0, 0, False  # the button of ONCE that is down on the TV, since when, the press whose way is still timed, and whether the TV handed it to the Pi
-waits, again = [], 0                                  # for the journal: how long the way through the TV took and how often the TV said a button twice. Never which button
+down_name, down_at, taken = None, 0, False            # the button of ONCE that is down on the TV, since when, and whether HomeCore has it
+IDLE, CHECK = 30, 120                                 # seconds without a button, and since the last proof, after which the TV is asked again
+out = []                                              # when each button of ONCE went to the TV that has not come back yet
+proof = menu = last = 0                               # when the last button was pressed that came back, that may have opened a menu of the TV, and any of ONCE
+waits, again, quick = [], 0, 0                        # for the journal: how long the way through the TV took, how often the TV said a button twice, and how many went straight. Never which button
+def straight(now):
+    """No menu of the TV is open, so HomeCore gets the button without asking the TV: a button came back a moment ago, and none since then opens one.
+    The TV can also ask something by itself. That happens in a pause, and after a pause the first button goes to the TV again. Not while another
+    button is still on its way: it would arrive after this one."""
+    global proof
+    if out and now - out[0] > 1: out.clear(); proof = 0      # the TV kept it
+    return on_homecore() and not out and proof > menu and now - proof < CHECK and now - last < IDLE
+def journal():
+    global again, quick
+    w = sorted(waits) or [0]
+    say(f'{len(waits)} buttons came back from the TV after {w[len(w) // 2] * 1000:.0f} ms (middle), {w[-1] * 1000:.0f} ms (slowest), {again} said twice, {quick} went straight to HomeCore')
+    waits.clear(); again = quick = 0
 def handed_over():
     """The TV gave a button to the Pi over HDMI. If it is still down, the TV lets it go now: a TV that keeps a button says it again every few tenths
     of a second, and HomeCore would take one long press for two. A held arrow goes on from the Pi itself, see main()."""
-    global handed, down_name, asked, taken, again
+    global handed, down_name, taken, again, proof
     handed = time.time()
     if taken: again += 1                              # it said the button once more before it heard that it is let go
-    if asked and handed - asked < 2: waits.append(handed - asked)
-    asked = 0
+    elif out:
+        proof = out.pop(0)
+        if handed - proof < 2: waits.append(handed - proof)
     if name := down_name: send(name, 'Release'); down_name, taken = None, True
-    if len(waits) >= 20:
-        w = sorted(waits); say(f'{len(w)} buttons came back from the TV after {w[len(w) // 2] * 1000:.0f} ms (middle), {w[-1] * 1000:.0f} ms (slowest), {again} said twice')
-        waits.clear(); again = 0
+    if len(waits) >= 20: journal()
 def on_homecore(): return showing in ('', here)       # also while a menu of the TV covers it, and in the preview of its list of devices
 
 def shows(address):
-    global showing
+    global showing, menu
     left = on_homecore() and address != here
-    if address != showing: say('TV shows', address)
+    if address != showing: say('TV shows', address); menu = time.time()
     showing = address
     if left: threading.Thread(target=pause, daemon=True).start()
 
@@ -152,7 +168,8 @@ def tap(button): send(button, 'Press'); send(button, 'Release')
 
 def home():
     """HomeCore's home screen if it fills the screen, otherwise the TV's. The TV hands Exit to the Pi only in the first case."""
-    asked = time.time(); tap('KEY_EXIT')
+    global menu
+    asked = menu = time.time(); tap('KEY_EXIT')
     while handed < asked and time.time() - asked < .6: time.sleep(.02)
     if handed >= asked or not line: key(KEYS[HOME], 1); key(KEYS[HOME], 0)
     else: tap('KEY_HOME')
@@ -172,12 +189,12 @@ def bedtime(p, on):
 
 def follow():
     """The TV starts with its own screen and does not always say so. And after it was off, the line is dead."""
-    global not_before
+    global not_before, menu
     was_on, until = True, 0
     while True:
         p = port()
         on = bool(p) and 'pwr-state: on' in cec(p[0], '--to', '0', '--give-device-power-status')
-        if on != was_on: say('TV is', 'on' if on else 'off'); until = time.time() + 40 if on else 0; not_before = 0; send(None, 'hang up')
+        if on != was_on: say('TV is', 'on' if on else 'off'); menu = time.time(); until = time.time() + 40 if on else 0; not_before = 0; send(None, 'hang up')
         was_on = on
         if on and time.time() < until and 'phys-addr: ' + OWN in cec(p[0], '--to', '15', '--request-active-source'): shows(OWN)
         if on and not line and presses.empty(): send(None, '')       # ready before the first button
@@ -275,6 +292,7 @@ class Talk:
 
 
 def main():
+    global menu
     remote = talk = held = let_go = None              # held: the button that is down, let_go: what to do when it comes up
     paused = False
     seen = ask = go_on = since = stepped = 0          # times: last button report, when to try the microphone after waking up, next "go on", when the held button went down, the last step of a held arrow
@@ -283,10 +301,17 @@ def main():
         if let_go: let_go()
         held = let_go = None; since = 0
     def down(code): key(code, 1); return lambda: key(code, 0)
-    def down_tv(name):
-        global down_name, down_at, asked, taken
+    def down_tv(name, button):
+        global down_name, down_at, taken, last, menu, quick
         once, at = name in ONCE, time.time()
-        send(name, 'Press'); down_name, down_at, asked, taken = name if once else None, at, at if once else 0, False
+        if once and straight(at):
+            down_name, down_at, taken, last = None, at, True, at; quick += 1
+            key(KEYS[button], 1); key(KEYS[button], 0)
+            if quick >= 200: journal()
+            return None
+        if once: out.append(at); last = at
+        else: menu = at
+        send(name, 'Press'); down_name, down_at, taken = name if once else None, at, False
         def up():
             global down_name, taken
             if not once or down_name == name: send(name, 'Release')      # not a second time if the TV already let it go, see handed_over()
@@ -317,13 +342,13 @@ def main():
             elif button in VOLUME: volume(VOLUME[button])
             elif button == HOME and on_homecore():    # short: home. Held: the TV's home screen, see below
                 release(); held, since = button, now; let_go = lambda: threading.Thread(target=home, daemon=True).start()
-            elif button in TV_KEYS: release(); held = button; let_go = down_tv(TV_KEYS[button])
+            elif button in TV_KEYS: release(); held = button; let_go = down_tv(TV_KEYS[button], button)
             elif button == PLAY and not on_homecore():               # the TV has no button for both
                 release(); held = button; paused = not paused; tap('KEY_PAUSE' if paused else 'KEY_PLAY')
             elif not on_homecore(): release(); held = button      # the microphone only works in HomeCore
             elif button == MIC:
                 if not talk: command(START); talk = Talk(); go_on = now + .25
-            elif button == PLAY: release(); held = button; let_go = down(KEYS[PLAY])
+            elif button == PLAY: release(); held, since = button, now; let_go = lambda: (key(KEYS[PLAY], 1), key(KEYS[PLAY], 0))      # short: when it is let go. Held: see below
             else: say(f'unknown button {button:02x}')
         elif report[:1] == b'\xf6' and len(report) >= 173 and on_homecore():
             if not talk: talk = Talk(); go_on = now + .25
@@ -332,7 +357,8 @@ def main():
         if ask and now > ask:
             ask = 0
             if on_homecore(): command(START)
-        if held == HOME and since and now - since > 1: let_go = None; since = 0; tap('KEY_HOME')
+        if held == HOME and since and now - since > 1: let_go = None; since = 0; menu = now; tap('KEY_HOME')
+        if held == PLAY and since and now - since > .55: let_go = None; since = 0; key(KEYS['quick'], 1); key(KEYS['quick'], 0)
         if held and now - seen > .6: release()        # the report about letting go got lost
         if talk:
             talk.level()

@@ -1,6 +1,8 @@
 """Voice messages between the child at the TV and the family. The sound stays on the Pi as files, the table knows who, when and how long."""
 import asyncio
 import json
+import re
+from hashlib import sha256
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -9,6 +11,12 @@ from pydantic import BaseModel, Field
 
 import core
 import dictation
+import media
+
+try:
+    from PIL import Image, ImageOps             # python3-pil on the Pi
+except ImportError:
+    Image = None                                # then the pictures sent for contacts are not offered
 
 
 def tv_only(request: Request):
@@ -86,6 +94,34 @@ def originals():
     return {name: 'circles/' + (name.lower().replace("'", '').replace(' ', '-') if name in CIRCLES else 'someone') for name in circles()} | {ME: None}
 
 
+def contacts():
+    """Runs in a thread. The pictures that were sent for contacts, the newest first: each one as a small square like those of make-family.py, under a name
+    that put_picture() takes. The square stays when the picture is deleted: a circle may use it."""
+    place, out, found = media.contacts(), core.DATA / 'contacts', []
+    if not place or not Image:
+        return found
+    out.mkdir(mode=0o700, exist_ok=True)
+    for file in sorted((f for f in place.iterdir() if media.usable(f.name) and f.suffix.lower() in media.IMAGE and f.is_file() and not f.is_symlink()), key=lambda f: -f.stat().st_mtime):
+        name = f'{sha256(file.name.encode()).hexdigest()[:8]}-0'
+        small = out / f'{name}.jpg'
+        try:
+            if not small.exists() or small.stat().st_mtime < file.stat().st_mtime:
+                with Image.open(file) as picture:
+                    ImageOps.fit(ImageOps.exif_transpose(picture).convert('RGB'), (440, 440), centering=(.5, .35)).save(out / 'part', 'JPEG', quality=88)
+                (out / 'part').replace(small)
+            found.append(name)
+        except Exception:                       # broken, or a kind that Pillow cannot read
+            pass
+    return found
+
+
+def contact(path):
+    """The file behind img/faces/<name>.jpg if it is one of those, for homecore.Interface."""
+    name = re.fullmatch(r'img/faces/([0-9a-f]{8}-[0-9])\.jpg', path)
+    file = name and core.DATA / 'contacts' / f'{name[1]}.jpg'
+    return file if file and file.is_file() else None
+
+
 def chosen():
     return json.loads(core.setting('voice_pictures', '{}'))
 
@@ -121,6 +157,11 @@ def find(id):
     if not row:
         raise HTTPException(404, 'This message is gone')
     return row
+
+
+@router.get('/contacts')
+async def get_contacts():
+    return await asyncio.to_thread(contacts)
 
 
 @router.put('/picture')

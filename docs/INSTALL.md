@@ -121,7 +121,9 @@ The filter asks two DNS services in China. Outside China replace them, see "In o
 system/airdrop-to-tv.sh install
 ```
 
-From then on, pictures, music and videos that somebody AirDrops to the Mac also go to the Pi's media folders. macOS asks once whether "HomeCore AirDrop" may read Downloads. `system/airdrop-to-tv.sh uninstall` takes it away.
+From then on, pictures, music and videos that somebody AirDrops to the Mac also go to the Pi's media folders. Screenshots stay on the Mac: iPhones and Macs mark them inside the file. A picture whose name begins with "Portrait" or "Contact" is not shown among the photos, the TV offers it as a picture for a circle.
+
+The same helper copies once a day what only the Pi has to `~/Library/Application Support/HomeCore/backups` on the Mac: the database, voice messages, pictures for contacts, and what came from phones and family groups. macOS asks once whether "HomeCore AirDrop" may read Downloads. `system/airdrop-to-tv.sh uninstall` takes it away.
 
 ### Your family pictures
 

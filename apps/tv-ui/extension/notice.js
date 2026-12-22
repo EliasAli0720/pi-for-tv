@@ -1,7 +1,7 @@
 // A short notice from HomeCore over any page, also over a film that fills the screen. It goes away by itself and takes no keys.
 // Words for bedtime. For voice messages the pictures of the people who sent them: they jump, and the number says how many are new.
-let notice;
-if (top === window) chrome.runtime.onMessage.addListener(async m => {
+var notice;                                          // var: background.js may send this file a second time after a start
+if (top === window && !globalThis.notices) { globalThis.notices = true; chrome.runtime.onMessage.addListener(async m => {
   if (!m.notice) return;
   const people = m.notice.filter?.(p => !onScreen(p.name));
   if (people?.length === 0) return;
@@ -26,7 +26,7 @@ if (top === window) chrome.runtime.onMessage.addListener(async m => {
   notice?.remove(); notice = host;
   host.popover = 'manual'; document.documentElement.append(host); host.showPopover();
   setTimeout(() => host.remove(), 8600);
-});
+}); }
 
 // Drawn on a canvas: websites decide where their images may come from, and they must not get the family's pictures.
 async function person({ picture, count }) {

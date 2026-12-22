@@ -9,6 +9,13 @@ export const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
 export const state = {};                             // what the backend sent last, one key per module
 export const ui = {};                                // filled by app.js: render(), show(scene), close(), overlay(handler)
 
+// In the evening and at night the picture is darker and the remote's sounds are quieter (Settings, Home screen).
+export const evening = (h = new Date().getHours()) => state.dashboard?.evening !== false && (h >= 21 || h < 6);
+
+// What stands on the right while a line is chosen (line.aside): the first picture in front, up to two more behind it. words: one line below, inside: HTML on the first picture, deal: the side it comes from.
+export const deck = (pictures, words = '', inside = '', deal = 1) => `<div class="deck" style="--deal:${deal * 4}rem">${pictures.slice(0, 3).map((src, i) =>
+  `<figure><img src="${esc(src)}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">${i ? '' : inside}</figure>`).join('')}${words && `<p>${esc(words)}</p>`}</div>`;
+
 // A line on the left side. ok: function called by the OK button. side(dx): called by left and right.
 export const line = (text, detail = '', ok, side) => ({ text, detail, ok, side });
 

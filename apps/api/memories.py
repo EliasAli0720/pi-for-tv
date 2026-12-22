@@ -60,12 +60,12 @@ def count():
     global found
     seen, now = float(core.setting('memories_seen', 'inf')), datetime.fromtimestamp(core.now())      # before the first look nothing is new
     news = core.db.execute('SELECT COUNT(*) AS count, MIN(found) AS since FROM memories WHERE found > ?', (seen,)).fetchone()
-    newest = core.db.execute('SELECT path FROM memories WHERE found > ? ORDER BY found DESC, path LIMIT 1', (seen,)).fetchone()
+    newest = core.db.execute('SELECT path FROM memories WHERE found > ? ORDER BY found DESC, path LIMIT 3', (seen,)).fetchall()
     # Of the earlier years, the one with the most photos of this day. The year itself is no memory yet.
     best = core.db.execute('''SELECT substr(taken, 1, 4) AS year, COUNT(*) AS count FROM memories WHERE substr(taken, 6) = ? AND taken < ?
                               GROUP BY year ORDER BY count DESC, year DESC LIMIT 1''', (f'{now:%m-%d}', f'{now:%Y}')).fetchone()
     paths = best and [r['path'] for r in core.db.execute('SELECT path FROM memories WHERE taken = ? ORDER BY path LIMIT 60', (f"{best['year']}-{now:%m-%d}",))]
-    new = {'new': {**news, 'path': newest['path']} if newest else None,
+    new = {'new': {**news, 'paths': [r['path'] for r in newest]} if newest else None,
            'on_this_day': {'years': now.year - int(best['year']), 'count': best['count'], 'paths': paths} if best else None}
     if new != found:
         found = new

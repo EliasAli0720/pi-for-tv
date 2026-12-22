@@ -1,5 +1,5 @@
 """Prepares the family pictures for the TV interface: python3 make-family.py
-Run it again after adding pictures to the folder. It only reads them. Needs a Mac (faces.swift), numpy and Pillow.
+Run it again after adding pictures to the folder or to a folder in it. It only reads them. Needs a Mac (faces.swift), numpy and Pillow.
 Every picture keeps its faces on the right, away from the text. The rest of the screen continues the picture as a
 blurred mirror image, so there are no edges. The darkening is the lightest that keeps the text readable.
 It also cuts out the faces for the circles in Family voice and for the pairs game. The TV asks which one belongs to whom.
@@ -67,10 +67,10 @@ def read(file):
     return im.convert('RGB')
 
 
-pictures = lambda folder: sorted(p for p in folder.iterdir() if p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
+pictures = lambda folder: sorted(p for p in folder.rglob('*') if p.suffix.lower() in ('.jpg', '.jpeg', '.png') and p.name[0] != '.')
 find = lambda files: subprocess.run(['swift', here / 'faces.swift', *files], capture_output=True, text=True, check=True).stdout.splitlines() if files else []
 files, portraits = pictures(SOURCE), pictures(here / 'portraits')
-print('Not a JPEG or PNG, left out:', [p.name for p in SOURCE.iterdir() if p not in files and p.name[0] != '.'])
+print('Not a JPEG or PNG, left out:', [p.name for p in SOURCE.rglob('*') if p.is_file() and p not in files and p.name[0] != '.'])
 found = find(files)
 cut = []
 for folder in (OUT, FACES):

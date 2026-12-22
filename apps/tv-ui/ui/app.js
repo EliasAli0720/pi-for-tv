@@ -1,5 +1,5 @@
 // Draws one section at a time and handles the remote control.
-import { $, esc, sample, state, ui } from './core.js';
+import { $, esc, evening, sample, state, ui } from './core.js';
 import Home from './scenes/home.js';
 import Entertainment from './scenes/entertainment.js';
 import HomeCore from './scenes/homecore.js';
@@ -21,12 +21,16 @@ const SCENES = { Home, Entertainment, HomeCore, Focus, Network, Settings };
 const FAMILY = ['Home', 'Entertainment', 'HomeCore', 'Settings'];
 const tabs = () => Object.keys(SCENES).filter(t => !state.dashboard?.family_mode || FAMILY.includes(t));
 if (sample) Object.assign(state, { focus: focusSample });
+// What the screen showed when an app was opened from here. Coming back it stands there at once, and the backend's answer changes only what is new.
+const kept = sample ? null : JSON.parse(localStorage.kept || 'null'), away_ms = kept ? Date.now() - kept.at : Infinity;
+if (away_ms > 0 && away_ms < 12 * 3600e3) Object.assign(state, kept.state, { received: performance.now() - away_ms });      // received: a countdown went on in between
+addEventListener('pagehide', () => { if (state.system) localStorage.kept = JSON.stringify({ at: Date.now(), picture, state }); });
 
-const returning = JSON.parse(sessionStorage.app || 'null');   // set when an app was opened from here
+const returning = JSON.parse(localStorage.app || 'null');     // set when an app was opened from here. The page that waits behind the app reads it too
 let tab = localStorage.tab in SCENES ? localStorage.tab : 'Home', zone = returning ? 'rail' : 'people', scene;
 const at = returning || {};                          // last position in each tab, so coming back lands on the same item
 let stack = [];                                      // sub-screens opened on top of the tab: { scene, lines }
-let overlay = null;                                  // a player or picture that takes all keys
+let overlay = null, heard;                           // a player or picture that takes all keys, and what it does when news come
 let notice = '';                                     // replaces the name under the selected app
 let opening = null, slow;                            // { app, asked }: the whole screen says that this app opens, or (asked) why it cannot
 // The family pictures in random order. Each one comes once before any comes again, also when an app was open in between.
@@ -39,11 +43,29 @@ function turn() {
   sessionStorage.pictures = JSON.stringify(left);
 }
 if (family.length) {
-  turn();
-  setInterval(() => { if (!$('#player:not(.music)')) { turn(); sky(); } }, 60000);               // not behind a film or a photo
+  if (family.includes(kept?.picture)) picture = kept.picture; else turn();
+  setInterval(() => { if (!document.hidden && !$('#player:not(.music)')) { turn(); sky(); } }, 60000);               // not behind an app, a film or a photo
 }
 const ROWS = ['people', 'tools', 'rail'], COLUMNS = ['lines', 'bubbles'];      // left and right move in a row, up and down in a column. A grid (scene.grid, scene.columns wide) does both
-const fill = (el, html) => { if (el.shown !== html) el.innerHTML = el.shown = html; };      // what is already there stays, also its glass
+const fill = (el, html) => { if ((el.shown ?? '') !== html) el.innerHTML = el.shown = html; };      // what is already there stays, also its glass
+// The same for a row of buttons, one by one. The backend sends its state every 10 seconds: a button that says the same as before keeps its element,
+// and with it its glass, its picture and a movement that is under way. words: the text in the last part of each button, which changes in its place.
+// all: a new screen, nothing of the old one stays.
+const mould = document.createElement('template');
+function draw(box, list, words, all) {
+  if (all) box.replaceChildren();
+  list.forEach((html, i) => {
+    let el = box.children[i];
+    if (el?.shown !== html) {
+      const old = el;
+      mould.innerHTML = html; el = mould.content.firstElementChild; el.shown = html;
+      if (old) old.replaceWith(el); else box.append(el);
+    }
+    const place = words && el.lastElementChild, text = words && String(words[i] ?? '');
+    if (place && place.shown !== text) place.textContent = place.shown = text;
+  });
+  while (box.children.length > list.length) box.lastElementChild.remove();
+}
 const pos = () => stack.at(-1) || (at[tab] ??= { lines: 0, people: 0, rail: 0 });
 const hasMusic = () => !!scene.rail?.length && !!music.title;      // the small player sits above the apps
 if (sample) document.body.insertAdjacentHTML('beforeend', '<div id="sample">Sample data</div>');
@@ -75,28 +97,30 @@ function render() {
   if (scene.bubbles) { const i = scene.bubbles.findIndex(b => b.id === pos().id); pos().bubbles = i < 0 ? scene.start : i; pos().id = scene.bubbles[pos().bubbles]?.id; }      // a new one does not move the selection
   if (!zones().includes(zone)) zone = zones()[1] ?? 'tabs';
   $('#sky').classList.toggle('quiet', !!picture && !scene.rail);
-  const names = tabs().map(t => `<button data-t="${t}"${t === tab ? ' aria-current="page"' : ''}>${sign(TABS[t])}${t}</button>`).join('');
-  if ($('nav').shown !== names) { $('nav').innerHTML = $('nav').shown = names; }      // the glass below stays
-  $('#figure').innerHTML = scene.figure ? `<b>${esc(scene.figure[0])}</b><span>${esc(scene.figure[1])}</span>` : scene.title ? `<h1>${esc(scene.title)}</h1>` : '';
+  fresh = last.screen !== screen();
+  fill($('nav'), '<i id="pill"></i>' + tabs().map(t => `<button data-t="${t}">${sign(TABS[t])}${t}</button>`).join(''));
+  for (const b of $('nav').querySelectorAll('button')) b.ariaCurrent = b.dataset.t === tab ? 'page' : null;
+  fill($('#figure'), scene.figure ? `<b>${esc(scene.figure[0])}</b><span>${esc(scene.figure[1])}</span>` : scene.title ? `<h1>${esc(scene.title)}</h1>` : '');
   $('#figure').hidden = !scene.figure && !scene.title;
-  fill($('#aside'), scene.aside || '');
   $('#ring').classList.toggle('show', 'ring' in scene);
   $('#ring circle + circle').style.strokeDasharray = `${Math.min(1, scene.ring || 0) * 100} 100`;
   $('#lines').className = scene.people ? hasMusic() ? 'two' : 'three' : scene.rail ? 'short' : scene.figure || scene.title ? 'medium' : '';      // Home has the circles below its lines too
   const own = signOf(scene.title) ?? TABS[tab];      // a line without a sign of its own has the one of its page, or of its tab (signs.js)
-  $('#lines').innerHTML = scene.lines.map(l => `<button><b>${sign(l.sign ?? signOf(l.text) ?? own)}${esc(l.text)}</b><span>${esc(l.detail)}</span></button>`).join('');
+  draw($('#lines'), scene.lines.map(l => `<button><b>${sign(l.sign ?? signOf(l.text) ?? own)}${esc(l.text)}</b><span></span></button>`), scene.lines.map(l => l.detail), fresh);
   for (const row of ['bubbles', 'tools', 'grid']) fill($('#' + row), (scene[row] || []).map(b => b.html).join(''));
-  $('#people').innerHTML = (scene.people || []).map(p => `<button data-person="${esc(p.name)}" aria-label="${esc(p.name)}"><i class="glass"><img src="${p.src ? esc(p.src) : `img/${p.picture}.jpg`}" alt=""></i>${p.count ? `<em>${p.count}</em>` : ''}</button>`).join('');
-  $('#now').innerHTML = hasMusic() ? bar() : ''; $('#now').className = hasMusic() ? 'glass dark' : '';
-  $('#rail').innerHTML = (scene.rail || []).map(a => `<button class="glass" style="--brand:${a.brand};--size:${a.size}rem;--icon:url(icons/${a.icon}.svg)">${a.icon ? '<i></i>' : `<em>${esc(a.name)}</em>`}<span>${esc(notice || why(a)?.[0] || a.name)}</span></button>`).join('');
+  draw($('#people'), (scene.people || []).map(p => `<button data-person="${esc(p.name)}" aria-label="${esc(p.name)}"><i class="glass"><img src="${p.src ? esc(p.src) : `img/${p.picture}.jpg`}" alt=""></i>${p.count ? `<em>${p.count}</em>` : ''}</button>`));
+  fill($('#now'), hasMusic() ? bar() : ''); $('#now').className = hasMusic() ? 'glass dark' : '';
+  draw($('#rail'), (scene.rail || []).map(a => `<button class="glass" style="--brand:${a.brand};--size:${a.size}rem;--icon:url(icons/${a.icon}.svg)">${a.icon ? '<i></i>' : `<em>${esc(a.name)}</em>`}<span></span></button>`), scene.rail?.map(a => notice || why(a)?.[0] || a.name));
   mark(); sky(); countdown(true); tick(); slide();      // sky() measures the page: a line marked after that would grow again each time
+  fresh = false;
 }
 
 // A new tab or sub-screen: its lines fade in from the side it lies on. Deeper and to the right is right.
-let last = { screen: tab, depth: 0, place: 0 };
+const screen = () => stack.at(-1)?.scene || tab;
+let last = { screen: '', depth: 0, place: 0 }, fresh;      // fresh: this drawing shows another screen than the one before
 function slide() {
-  const now = { screen: stack.at(-1)?.scene || tab, depth: stack.length, place: tabs().indexOf(tab) }, body = document.body;
-  if (now.screen !== last.screen) {
+  const now = { screen: screen(), depth: stack.length, place: tabs().indexOf(tab) }, body = document.body;
+  if (last.screen && now.screen !== last.screen) {
     body.style.setProperty('--from', `${Math.sign(now.depth - last.depth || now.place - last.place) * 4}rem`);
     body.classList.remove('turn'); body.offsetWidth; body.classList.add('turn');      // starts the animation again
   }
@@ -115,10 +139,40 @@ function mark() {
   const el = items()[index()] || $('nav button');
   el.classList.add('on');
   if (!overlay) el.focus({ preventScroll: true });
-  if ($('#lines').children.length) $('#lines').children[pos().lines].scrollIntoView({ block: 'nearest' });
+  pill(el); glide(); beside();
   // The picture leans a little towards the selection, which gives depth for almost no work.
   const x = ['lines', 'bubbles', 'tools'].includes(zone) ? 1 : 1 - index() * .4, y = { tabs: 1, bubbles: 0, tools: -1, lines: Math.max(-1, .6 - index() * .4), people: .2, now: -.6, rail: -1 }[zone];
   document.querySelectorAll('#sky img').forEach(i => i.style.transform = `translate(${x}rem, ${y}rem)`);
+}
+
+// The white shape under the chosen tab slides from tab to tab. It starts from where it is seen, so a held key does not make it jump.
+const EASE = 'cubic-bezier(.2, .7, .2, 1)';          // --ease in style.css
+let sliding;
+function pill(el) {
+  const p = $('#pill'), on = zone === 'tabs', from = on && p.className && p.getBoundingClientRect();
+  p.className = on ? 'show' : '';
+  if (!on) return;
+  sliding?.cancel();
+  p.style.left = `${el.offsetLeft}px`; p.style.width = `${el.offsetWidth}px`;
+  const to = p.getBoundingClientRect();
+  if (from && Math.abs(from.x - to.x) > 1) sliding = p.animate({ transform: [`translateX(${from.x - to.x}px) scaleX(${from.width / to.width})`, 'none'] }, { duration: 220, easing: EASE });
+}
+// A list longer than its place moves on by itself. The lines are put where they belong at once and come there from where they were.
+// add: the next step of a held key starts while this one still moves, and both add up.
+function glide() {
+  const box = $('#lines'), i = pos().lines, before = box.scrollTop;
+  box.children[i]?.scrollIntoView({ block: 'nearest' });
+  const by = box.scrollTop - before;
+  if (by && !fresh) for (const l of [...box.children].slice(Math.max(0, i - 11), i + 12)) l.animate({ translate: [`0 ${by}px`, '0 0'] }, { duration: 220, easing: EASE, composite: 'add' });
+}
+// What stands on the right: what the screen puts there, or what the chosen line is about (line.aside, for example the picture of a film). That one goes softly.
+let leaving;
+function beside() {
+  const box = $('#aside'), html = (zone === 'lines' && scene.lines[pos().lines]?.aside) || scene.aside || '';
+  clearTimeout(leaving);
+  box.classList.toggle('gone', !html && !fresh);
+  if (html && !box.shown && !fresh) box.animate({ opacity: [0, 1] }, { duration: 320, easing: EASE });
+  if (html || fresh || !box.shown) fill(box, html); else leaving = setTimeout(() => fill(box, ''), 200);
 }
 
 Object.assign(ui, {
@@ -129,11 +183,11 @@ Object.assign(ui, {
   busy: () => !!overlay,
   zone: () => zone,                                  // 'tabs', 'lines', 'people', 'rail', …: where the selection is
   launch: app => launch(app),                        // opens { name, url } like an app tile does
-  overlay(handler) { overlay = handler; if (!handler) render(); },                         // handler(key, event) gets every key, null gives them back
+  overlay(handler, news) { overlay = handler; heard = news; if (!handler) render(); },     // handler(key, event) gets every key, null gives them back. news(): the backend sent something
 });
 
 function move(dx, dy) {
-  delete sessionStorage.app;
+  delete localStorage.app;
   if (opening || notice) cancel();
   const p = pos();
   if (zone === 'tabs') {
@@ -161,7 +215,7 @@ async function ok() {
   el.classList.remove('press'); el.offsetWidth; el.classList.add('press');
   if (l.url) return launch(l);
   // A refused action says why in its own line.
-  try { await l.ok?.(); } catch (e) { const s = items()[index()]?.querySelector('span'); if (s) s.textContent = e.message; }
+  try { await l.ok?.(); } catch (e) { const s = items()[index()]?.querySelector('span'); if (s) { s.textContent = e.message; s.shown = null; } }
 }
 // Opening an app is a calm moment: everything but the photo steps back, and one sentence says what happens. Back cancels it.
 // An app that cannot load now gets its reason there instead, and only the second OK tries.
@@ -181,10 +235,14 @@ function launch(app, anyway) {
   if (music.open && music.app === app.name && !app.url.includes('#homecore-search=')) return control('show');      // it is still open behind this screen. A search loads its address: the tab behind closes then
   const over = stopped(app), reason = !anyway && why(app);
   if (over) { opening = { app: { ...app, picture: '' }, asked: false }; notice = ''; return moment(...over, true); }      // TV time is over: said in words, and OK does not open it
+  if (!reason && document.documentElement.dataset.ready === app.name && app.url === about(app.name).url) {      // it is still loaded behind this page (extension/background.js)
+    dispatchEvent(new CustomEvent('homecore-do', { detail: 'open' }));
+    return setTimeout(() => { if (!document.hidden) { document.documentElement.dataset.ready = ''; launch(app, anyway); } }, 1500);      // it was not there after all
+  }
   opening = { app, asked: !!reason }; notice = '';
   if (reason) return moment(reason[0], `${reason[1]}. OK tries anyway`, true);
-  sessionStorage.app = JSON.stringify(at);
-  moment(`Opening ${app.name}`);
+  localStorage.app = JSON.stringify(at);
+  moment(`Opening ${app.name}…`);                     // the same words, sign and place as the first moment of the app's own screen (.opening in extension/player.css)
   slow = setTimeout(() => moment(`${app.name} does not answer yet`, 'Wait, or press Back to return', true), 20000);
   location.href = app.url;                           // this screen stays until the site answers
 }
@@ -217,15 +275,19 @@ addEventListener('keydown', e => {
   e.preventDefault();
 });
 
+// While an app is open this page waits behind it (extension/background.js): it hears the news and draws nothing. Then it stands there at once.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); if (opening) cancel(); else overlay || render(); } });
+
 // Back from a website shows this page as it was left, with "Opening…" and without live updates.
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 function tick() {
   const d = new Date();
+  document.body.classList.toggle('evening', evening());
   $('time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  // The corner: what is wrong, if anything, then the weather. "Online" is only said while there is no weather to show in its place.
-  const word = !navigator.onLine ? 'No network' : !sample && !state.system ? 'HomeCore is not running' : status() || 'Online', sky = weather();
-  $('#status').textContent = word === 'Online' && sky ? '' : word;
+  // The corner has room for one thing: what is wrong, if anything, else the weather. "Online" is only said while there is no weather.
+  const word = !navigator.onLine ? 'No network' : lost ? 'HomeCore is off' : !sample && !state.system ? '' : status() || 'Online', well = !word || word === 'Online', sky = well ? weather() : '';
+  $('#status').textContent = well && sky ? '' : word;
   if ($('#weather').dataset.now !== sky) { $('#weather').dataset.now = sky; $('#weather').innerHTML = sky; }
 }
 
@@ -243,21 +305,28 @@ function countdown(again) {
 }
 setInterval(countdown, 250);
 
+// A backend that restarts is back after some seconds: until then the screen stays as it is. Only then it says so.
+const PATIENCE = 6000;
+let gone, lost = false, first = true;
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/api/events`);
   ws.onmessage = e => {
-    const news = JSON.parse(e.data), old = state.focus?.session?.id, before = state.voice?.people;
+    const news = JSON.parse(e.data), old = state.focus?.session?.id, before = first ? null : state.voice?.people;      // what came while an app was open was told there
     if (news.talk) { wake(); return talk(news.talk); }      // the microphone ends the photos too
     if (news.away) return away();
     if (news.typed) return document.hidden || (wake(), typed(news.typed));      // words from a phone
-    Object.assign(state, news, { received: performance.now() });
+    Object.assign(state, news, { received: performance.now() }); clearTimeout(gone); gone = undefined; lost = first = false;
+    if (document.hidden) return;
     if (state.focus.session?.id !== old) (at.Focus ??= { lines: 0, rail: 0 }).lines = 0;   // a session started or ended, so its list is new
-    overlay || render();                             // nobody sees the page behind a playing film
+    if (overlay) heard?.(); else render();           // nobody sees the page behind a playing film
     const more = before && state.voice.people.filter(p => p.unheard > before.find(b => b.name === p.name)?.unheard).map(p => p.name);
     if (more?.length) { wake(); play('notice'); }      // a new voice message ends the photos, and is heard
     more && [...$('#people').children].forEach(b => more.includes(b.dataset.person) && b.animate(JUMP, { duration: 900, iterations: 2, easing: 'ease-in-out' }));
   };
-  ws.onclose = () => { for (const k in state) delete state[k]; overlay || render(); setTimeout(connect, 2000); };
+  ws.onclose = () => {
+    setTimeout(connect, 2000);
+    gone ??= setTimeout(() => { lost = true; for (const k in state) delete state[k]; overlay || render(); }, PATIENCE);
+  };
 }
 if (!sample) connect();
 

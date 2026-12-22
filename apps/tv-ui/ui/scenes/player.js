@@ -1,7 +1,8 @@
 // Full-screen players for videos, music and photos. Each one takes all keys until Back.
-import { $, send, ui } from '../core.js';
+import { $, send, state, ui } from '../core.js';
 
 export const fileUrl = path => `/api/media/file?path=${encodeURIComponent(path)}`;
+export const coverUrl = path => `/api/media/cover?path=${encodeURIComponent(path)}`;      // the picture of a video
 export const title = file => file.replace(/\.[^.]+$/, '');
 const two = n => String(Math.floor(n)).padStart(2, '0');
 const clock = s => s < 3600 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${Math.floor(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}`;
@@ -66,6 +67,14 @@ export function video(path, start, closed) {
   v.onpause = () => { if (failed) return; p.show(true); draw(); save(); };
   v.onended = stop;
   v.onerror = fail;
+  // TV time (tvtime.js): the film warns like the apps do (WARN in extension/background.js) and then ends as with Back. It goes on there next time.
+  let warned;
+  const time = () => {
+    const t = state.tvtime, left = t?.left_s != null ? Math.ceil(t.left_s / 60) : null, step = left > 0 ? [10, 5, 1].findLast(m => left <= m) : undefined;
+    if (t?.stop) return stop().then(() => ui.open('Home'));      // its first line says why
+    if (step && step !== warned && !failed) { p.text(left === 1 ? 'TV time ends in 1 minute' : `TV time ends in ${left} minutes`, name); p.show(v.paused); setTimeout(() => { if (!failed) p.text('', name); }, 8000); }
+    warned = step;
+  };
   ui.overlay((key, e) => {
     if (key === 'Escape' || failed && key === 'Enter' && !e.repeat) return stop();
     if (failed || !v.duration) return;
@@ -74,7 +83,7 @@ export function video(path, start, closed) {
     if (key === 'ArrowLeft') go(Math.max(0, at - 10));
     if (key === 'ArrowRight') go(Math.max(at, Math.min(v.duration - 5, at + 10)));             // a key held too long does not end the film
     p.show(v.paused); draw();
-  });
+  }, time);
   p.text('', name); p.show();
   v.autoplay = true; v.src = fileUrl(path);
 }

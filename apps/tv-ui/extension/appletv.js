@@ -96,7 +96,7 @@ function goTab(i) {
   pages = []; show(roots[i] ??= TABS[i][1] ? browse(i === 1 ? home : () => canvas(TABS[i][1]), true) : search(true));
 }
 const toTabs = () => { onTabs = true; page.top?.(); mark(tabs[tab]); };
-const message = text => ({ node: el('p', { className: 'message', textContent: text }), move() { }, ok() { } });
+const message = (text, className = 'message') => ({ node: el('p', { className, textContent: text }), move() { }, ok() { } });
 
 // Rows from Apple: a shelf becomes a row of wide pictures, posters with their place (Top 10), people, what is being watched,
 // or tall pictures: Apple's showcase (epicShowcase) of several titles has only those, and cut to a wide card a chest is all that is left of a person.
@@ -541,6 +541,9 @@ function report(playing = !paused()) {
   if (now !== told) dispatchEvent(new CustomEvent('homecore-watch', { detail: told = now }));
 }
 setInterval(() => { if (root.hasAttribute('watching') && !paused()) report(); }, 15000);
+// How loud a film is belongs to the TV. A player that was made silent once stays silent for the next films, and the remote has nothing to change that.
+const loud = v => { if (v && (v.muted || v.volume < 1)) { v.muted = false; v.volume = 1; } };
+setInterval(() => { if (!kit || !root.hasAttribute('watching')) return; if (kit.volume < 1) kit.volume = 1; loud(video.querySelector('video')); }, 1000);
 // Skip Intro and Skip Recap. Apple's player says when the film offers one (mediaSkipAvailable): the words of Apple's own button, where it begins
 // and where it leads, from the film's stream list (skip.0.start, skip.0.target, skip.0.label). Apple's button is on its hidden page, so ours
 // shows its words and OK presses it. With HomeCore's "skip intros" it is pressed at once, but only what ends in the first half of the film and
@@ -629,18 +632,27 @@ setInterval(() => { const idle = Date.now() - pressed; if (idle > 7000 && idle <
 
 // Waits for Apple's player. While Apple shows a window of its own (sign in, its welcome and privacy notice), Apple's page is on the screen.
 const apple = () => document.querySelector('dialog[open]:not(.playback-view)');      // its video window (a live preview on its home page) is no question
-let asking;
+// If somebody was signed in the last time, our words stand there from the first moment, and Apple's page comes to the front only when Apple says that nobody is.
+let asking, trusting = !!localStorage.homecoreSignedIn;
+if (trusting) root.setAttribute('homecore', '');
+setTimeout(() => { if (trusting && kit && !kit.isAuthorized) { trusting = false; begin(); } }, 12000);
 function begin() {
   asking = !!apple();
-  overlay.hidden = !root.toggleAttribute('homecore', kit.isAuthorized && !asking);          // the bar of the player goes with our screen
-  if (!kit.isAuthorized) kit.whenReflectionComplete().then(() => { if (!kit.isAuthorized) health(true, false, 'Nobody is signed in'); });      // Apple's other pages may still hand over the account
+  const wait = trusting && !kit.isAuthorized && !asking;
+  overlay.hidden = !root.toggleAttribute('homecore', wait || kit.isAuthorized && !asking);          // the bar of the player goes with our screen
+  if (!kit.isAuthorized) kit.whenReflectionComplete().then(() => {                          // Apple's other pages may still hand over the account
+    if (kit.isAuthorized) return;
+    if (wait && trusting) { trusting = false; return begin(); }
+    localStorage.removeItem('homecoreSignedIn'); health(true, false, 'Nobody is signed in');
+  });
   if (!kit.isAuthorized || asking) return;
+  localStorage.homecoreSignedIn = '1';
   roots = []; onTabs = false; pressed = Date.now();
   const w = wish; wish = '';                                                                 // HomeCore's wish counts once
   if (w === 'watch' && wished) product({ id: wished[2], type: wished[1] === 'show' ? 'Show' : 'Movie', title: '' }, true);
   else { goTab(w === 'search' ? 0 : 1); if (w === 'search' && words) page.hear({ text: decodeURIComponent(words) }); }
 }
-show(message('Opening Apple TV…'));
+show(message('Opening Apple TV…', 'message opening'));
 setInterval(() => { if (kit && !!apple() !== asking) begin(); }, 1000);
 const waiting = setInterval(() => {
   try { kit = window.MusicKit?.getInstance(); } catch { }

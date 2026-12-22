@@ -1,6 +1,7 @@
 #!/bin/zsh
 # AirDrop to the TV. Runs on the Mac: what AirDrop puts in Downloads from now on goes to the Pi,
-# pictures to Photos, music to Music, videos to Family videos. Other files and other downloads stay where they are.
+# pictures to Photos (to Contacts if the name begins with Portrait or Contact), music to Music, videos to Family videos. Screenshots, other files and other downloads stay where they are.
+# Once a day it also brings what only the Pi has to this Mac: the database, voice messages, and pictures and videos from phones and family groups.
 # Files in Downloads are only read. iPhone pictures (HEIC) become JPEG and videos 1080p H.264, the TV plays no HEVC.
 # macOS lets a background job read Downloads only with the user's yes. The small app HomeCore AirDrop starts this script,
 # so that yes is for this app alone, not for every zsh script.
@@ -75,6 +76,9 @@ send() {                                        # file, folder on the TV, name t
     chmod 644 \"\$t\" && mv \"\$t\" \"\$n\"" < "$1"
 }
 
+# iPhones and Macs write into a screenshot that it is one, near the beginning of the file. It keeps the mark when it is cropped.
+screenshot() { [[ ${(L)1:t} == (screenshot|screen\ shot)* ]] || head -c 262144 "$1" | LC_ALL=C grep -aq Screenshot }
+
 ls "$HOME/Downloads" >/dev/null 2>&1 || { print -r -- "$(date '+%F %T') may not read Downloads: allow HomeCore AirDrop in System Settings, Privacy & Security, Files & Folders"; exit 1; }
 since=$(<"$HERE/airdrop-since")
 touch "$SENT"
@@ -85,11 +89,12 @@ for f in "$HOME/Downloads"/*(N.); do
   key="$t ${f:t}"
   (( t >= since )) && ! grep -Fxq -- "$key" "$SENT" || continue
   case ${(L)f:e} in
-    jpg|jpeg|png|webp|gif|avif|bmp|heic|heif|tif|tiff) folder=Photos ;;
+    jpg|jpeg|png|webp|gif|avif|bmp|heic|heif|tif|tiff) folder=Photos; [[ ${(L)f:t} == (portrait|contact)* ]] && folder=Contacts ;;
     mp3|m4a|aac|flac|ogg|opus|wav|aif|aiff|wma|ape) folder=Music ;;
     mov|mp4|m4v|3gp|mkv|webm|avi|wmv|mpg|mpeg|ts|m2ts|flv) folder='Family videos' ;;
     *) continue ;;
   esac
+  [[ $folder == Photos ]] && screenshot "$f" && { print -r -- "$key" >> "$SENT"; print -r -- "$(date '+%F %T') left out, a screenshot: ${f:t}"; continue; }
   size=-1                                        # AirDrop may still be writing it
   while [[ $(stat -f %z "$f") != $size ]]; do size=$(stat -f %z "$f"); sleep 2; done
   tmp=$(mktemp -d) out=$f
@@ -105,3 +110,19 @@ for f in "$HOME/Downloads"/*(N.); do
   fi
   rm -rf "$tmp"
 done
+
+# The memory card of the Pi may fail one day. Nothing here is ever deleted, but for copies of the database older than 60 days.
+day=$(date +%F) copies="$HERE/backups"
+if [[ $(cat "$HERE/backup-day" 2>/dev/null) != $day ]]; then
+  pi=$(<"$HERE/pi") bad=0
+  if ssh -o BatchMode=yes -o ConnectTimeout=10 "$pi" true 2>/dev/null; then
+    for pair in database:/var/lib/homecore/backups voice:/var/lib/homecore/voice contacts:/srv/homecore/Contacts 'photos from phones:/srv/homecore/Photos/Phone' \
+        'photos from the family:/srv/homecore/Photos/Family' 'videos from phones:/srv/homecore/Family\ videos/Phone'; do
+      to="$copies/${pair%%:*}" from="${pair#*:}"; mkdir -p "$to"
+      rsync -a --rsync-path='sudo rsync' -e 'ssh -o BatchMode=yes' "$pi:$from/" "$to/" 2>/dev/null || bad=1
+    done
+    chmod 700 "$copies"; rm -f "$copies"/**/homecore-*.db(N.m+60)
+    if (( bad )); then print -r -- "$(date '+%F %T') the copy from the Pi is not complete, will try again"
+    else print -r -- "$day" > "$HERE/backup-day"; print -r -- "$(date '+%F %T') copied from the Pi, $(du -sh "$copies" | cut -f1) in all"; fi
+  fi
+fi

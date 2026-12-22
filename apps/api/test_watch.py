@@ -2,6 +2,9 @@ from datetime import datetime
 
 import pytest
 
+import core
+import homecore
+
 SERIES = {'app': 'Disney+', 'title': 'Bluey', 'detail': 'Season 2, episode 4', 'picture': 'https://img.example.com/bluey.jpg',
           'url': 'https://www.disneyplus.com/browse/entity-1', 'position_s': 120, 'duration_s': 420, 'playing': True}
 FILM = {'app': 'Netflix', 'title': 'Totoro', 'detail': '', 'picture': 'https://img.example.com/totoro.jpg',
@@ -43,7 +46,7 @@ def test_the_newest_report_of_each_title_is_kept(api):
     now(api, detail='Season 2, episode 5', position_s=30, playing=False)
     recent = watch(api)['recent']
     assert [r['title'] for r in recent] == ['Bluey', 'Totoro']                           # the newest first, each once
-    assert recent[0] == {'app': 'Disney+', 'title': 'Bluey', 'detail': 'Season 2, episode 5', 'picture': SERIES['picture'], 'url': SERIES['url'], 'left_s': 390, 'at': api.clock['t']}
+    assert recent[0] == {'app': 'Disney+', 'title': 'Bluey', 'detail': 'Season 2, episode 5', 'picture': SERIES['picture'], 'url': SERIES['url'], 'left_s': 390, 'length_s': SERIES['duration_s'], 'at': api.clock['t']}
     assert recent[1]['left_s'] == 4600 and recent[1]['at'] == api.clock['t'] - 60
 
 
@@ -200,3 +203,12 @@ def test_a_youtube_video_that_is_over_leaves_like_a_film(api):
     assert watch(api)['recent'] == []
     now(api, position_s=419, playing=False)                 # an episode that is over stays: the next one comes
     assert [r['title'] for r in watch(api)['recent']] == ['Bluey']
+
+
+def test_a_database_from_before_the_length_was_kept(api):
+    now(api, **FILM)
+    core.db.execute('ALTER TABLE watch_recent DROP COLUMN length_s')
+    api.run(homecore.watch.setup); api.run(homecore.watch.setup)
+    assert [(r['title'], r['left_s'], r['length_s']) for r in watch(api)['recent']] == [('Totoro', 4600, 0)]      # nothing is lost
+    now(api, **FILM)
+    assert watch(api)['recent'][0]['length_s'] == 5200

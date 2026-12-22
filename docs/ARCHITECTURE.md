@@ -74,7 +74,7 @@ Keys reach Chromium in two ways.
 **Bluetooth, with a Samsung remote paired with the Pi instead of the TV.** `system/homecore-bluetooth-remote.py` reads the remote:
 
 1. Arrows, OK, Back, Home, settings and channel buttons go to the Samsung TV over the home network (port 8002, the TV asks on its screen whether it may), as if the remote were paired with it.
-2. The TV decides: its own screens and menus keep a button, and if HomeCore fills the screen the TV hands it to the Pi over HDMI-CEC. So the TV's menus work as before.
+2. The TV decides: its own screens and menus keep a button, and if HomeCore fills the screen the TV hands it to the Pi over HDMI-CEC. So the TV's menus work as before. That way takes about a tenth of a second. A button that came back proves that no menu is open, so the next ones go straight to HomeCore, in 0 to 2 ms (`straight()` in `system/homecore-bluetooth-remote.py`). The TV is asked again after 30 seconds without a button, after two minutes at the latest, after every button that opens one of its menus, and when it shows another picture.
 3. If the TV does not answer, the buttons go straight to Chromium.
 4. Volume goes to the TV over HDMI-CEC, power as infrared from the remote itself.
 5. Only this way has the microphone, which opens only while its button is held and HomeCore is on the screen.

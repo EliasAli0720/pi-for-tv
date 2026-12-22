@@ -46,13 +46,15 @@ Most calls that change something answer with the new state of their module. A fe
 | `POST /api/devices/pair` `{code, name}` | Sent by the phone page: `{token}` and the cookie. 403 for a wrong code, 410 when no code is valid |
 | `DELETE /api/devices/{id}` | Removes a paired device |
 | `GET`, `PUT /api/phone/upload?name=` | A photo or video from a paired phone, into `Photos/Phone` or `Family videos/Phone`. The body of `PUT` is the file, the answer `{folder, name}`. `GET` (with `size`) asks first whether name and size are accepted. At most 4 GB a file, and 2 GB of the card stay free. HEIC becomes JPEG |
+| `GET`, `PUT /api/phone/upload?name=&contact=true` | The same for a picture of a contact, into the folder `Contacts`. It is no photo of the family's: only the choice of a circle's picture offers it |
+| `GET /api/voice/contacts` | The pictures sent for contacts, the newest first, as names for `PUT /api/voice/picture`. Each is served as `/img/faces/<name>.jpg`, 440 by 440. Only the TV |
 | `POST /api/phone/type` `{text, enter?}` | Words from a paired phone for the search or the text box open on the TV: `{reached}`. Passed on, kept nowhere. The keyboard on the TV (`extension/keys.js`) never puts them into a password box |
 
 ### Home screen and family
 
 | Call | Result |
 |---|---|
-| `PUT /api/dashboard` `{apps?, family_mode?, sounds?, ambient_min?}` | App order and hidden apps (`apps`: `[{name, hidden}]`), family mode, the key sounds, and the minutes without a key until the photos come: 0 (never), 5, 10 or 20 |
+| `PUT /api/dashboard` `{apps?, family_mode?, sounds?, evening?, ambient_min?}` | App order and hidden apps (`apps`: `[{name, hidden}]`), family mode, the key sounds, the darker picture from 21:00 to 6:00 (`evening`), and the minutes without a key until the photos come: 0 (never), 5, 10 or 20 |
 | `PUT /api/family/days` `[{name, shown, month?, day?}]` | The special days for the countdown. Only birthdays carry a date, the screen knows the festivals |
 | `PUT /api/family/bedtime` `{minutes}` | The TV turns off in up to 180 minutes, 0 takes that back |
 | `GET /api/family/bedtime` | `{over}`. Asked every two seconds by `system/homecore-bluetooth-remote.py`, which alone can turn the TV off |
@@ -82,7 +84,8 @@ A session ends by itself at its planned time, even if the Pi was off. Cancelled 
 | `GET /api/media/list?path=Movies` | Folders and files, with the position of videos. The top folders are `Movies`, `Music`, `Photos` and `Family videos` |
 | `GET /api/media/search?q=` | Folders and files below them whose name has all the words, 20 at most: `[{path, folder}]` |
 | `GET /api/media/file?path=` | The file, in parts if asked |
-| `PUT /api/media/position` `{path, position_s, duration_s}` | Remembers where a video stopped |
+| `GET /api/media/cover?path=` | A picture for a video: the file next to it with the same name (`.jpg`, `.jpeg`, `.png`, `.webp`), otherwise one out of the video, made once. 404 if there is none |
+| `PUT /api/media/position` `{path, position_s, duration_s}` | Remembers where a video stopped. `media.recent` in the state has the last six that are not finished |
 | `GET /api/memories/random?n=30`, `GET /api/memories/new`, `PUT /api/memories/seen` | Paths of photos below `Photos`: in no order for ambient mode, the new ones, and that they were seen |
 
 ### Streaming and TV time
@@ -97,6 +100,8 @@ A session ends by itself at its planned time, even if the Pi was off. Cancelled 
 | `PUT /api/tvtime/limit` `{minutes?, scope?}` | The time for each day: 0 (off), 15, 30, 45, 60, 90, 120 or 180 minutes; `scope` `all` (everything in the streaming apps) or `shelf` (only what was opened from the children's shelf). From the TV or a paired phone of the role `home` |
 | `PUT /api/tvtime/timer` `{minutes}` | The streaming apps close in 10 to 120 minutes, 0 takes the timer away. Forgotten the next day |
 | `PUT /api/tvtime/more` `{minutes}` | More time today: 15, 30 or 60 minutes on top of the day's time and from now on the timer; 0 means no limit for the rest of today |
+| `PUT /api/tvtime/code` `{code}` | The parents' code, four of `U`, `D`, `L`, `R` (arrows), `''` takes it away. The state only says that there is one (`locked`). The TV asks for the old one before it calls this, a paired phone does not: that is the way back for who forgot it |
+| `POST /api/tvtime/open` `{code}` | 200 for the right code, 403 for a wrong one, 429 for a minute after five wrong ones |
 
 A day of watching ends at 04:00.
 

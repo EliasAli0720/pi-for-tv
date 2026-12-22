@@ -10,7 +10,7 @@ def time(api):
 
 def test_nothing_ends_at_first(api):
     assert time(api) == {'limit': {'minutes': 0, 'scope': 'all', 'used_s': 0, 'extra_min': 0, 'free': False, 'left_s': None, 'over': False},
-                         'timer': OFF, 'stop': None, 'left_s': None, 'today_s': 0}
+                         'timer': OFF, 'stop': None, 'left_s': None, 'today_s': 0, 'locked': False}
 
 
 def test_a_timer_runs_out_and_more_time_starts_it_again(api):
@@ -112,3 +112,16 @@ def test_the_tv_hears_at_once_when_the_time_runs_out(api):
     assert core._changed.is_set()                           # 9 minutes left: each minute goes to the TV for its notices
     core._changed.clear(); api.wait(9); tvtime.tick()
     assert core._changed.is_set() and time(api)['stop'] == 'timer'
+
+
+def test_the_parents_code(api, phone):
+    ask = lambda code: api.post('/api/tvtime/open', json={'code': code}).status_code
+    assert api.put('/api/tvtime/code', json={'code': 'UULR'}).json()['locked'] is True
+    assert 'UULR' not in api.get('/api/state').text                                       # no screen and no phone learns it
+    assert [ask('UULL'), ask(''), ask('UULR')] == [403, 403, 200]
+    assert [ask('DDDD') for _ in range(5)] == [403] * 5 and ask('UULR') == 429            # guessing does not get far
+    api.wait(1)
+    assert ask('UULR') == 200
+    for code in ('UUL', 'UULRR', 'uulr', '1234'):
+        assert api.put('/api/tvtime/code', json={'code': code}).status_code == 422
+    assert phone.put('/api/tvtime/code', json={'code': ''}).json()['locked'] is False     # the way back for who forgot it

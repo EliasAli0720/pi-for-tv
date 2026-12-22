@@ -20,15 +20,17 @@ header { position: absolute; top: 5.2rem; left: 9.6rem; right: 9.6rem; display: 
 @keyframes appear { from { opacity: 0 } }
 
 nav { display: flex; gap: .4rem; margin-right: auto; padding: .7rem; border-radius: 4.5rem }
-nav button { position: relative; text-align: center; padding: .9rem 2.4rem; border-radius: 4rem; color: #ffffffb8; transition: transform var(--quick) var(--ease) }
-nav button::after { content: attr(data-t); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700 }   /* keeps the width when the text turns bold */
+nav button { position: relative; text-align: center; padding: .9rem 2.1rem; border-radius: 4rem; color: #ffffffb8; transition: color var(--quick) var(--ease) }
+nav button::after { content: attr(data-t); display: block; height: 0; padding-left: 1.44em; overflow: hidden; visibility: hidden; font-weight: 700 }   /* keeps the width when the text turns bold. The padding: as wide as the sign */
 nav button[aria-current] { color: #fff; font-weight: 700 }
-nav button.on { background: #fff; color: #000; transform: scale(1.06) }
+nav button.on { color: #000 }
+#pill { position: absolute; top: .5rem; bottom: .5rem; border-radius: 4rem; background: #fff; transform-origin: 0 50%; opacity: 0; transition: opacity var(--quick) var(--ease) }      /* the selection. app.js slides it from tab to tab */
+#pill.show { opacity: 1 }
 /* The signs in front of the tabs and the lines (signs.js): lines of one weight in the colour of the text, they grow and fade with their words. */
 .sign { display: inline-block; width: .86em; height: .86em; margin-right: .34em; vertical-align: -.1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible }
 .sign .f { fill: currentColor; stroke: none }
 nav .sign { width: 1.02em; height: 1.02em; margin-right: .42em; vertical-align: -.2em; stroke-width: 2.1 }
-#status { color: #ffffffcc; margin-right: 3.2rem }
+#status { color: #ffffffcc; margin-right: 3.2rem; white-space: nowrap }
 #status:empty { display: none }
 /* The weather: a sign and the degrees, as heavy as the clock next to it. */
 #weather { display: flex; align-items: center; gap: 1rem; margin-right: 3.2rem; font-weight: 700; font-stretch: 112% }
@@ -55,7 +57,25 @@ main { position: absolute; left: 9.6rem; right: 9.6rem; bottom: 6rem }
 #lines.short { max-height: 44rem }
 #lines.three { max-height: 26.4rem }                 /* Home: 3 above the circles and the apps, so the top bar stays free */
 #lines.two { max-height: 17.6rem; scroll-padding: 0 0 8.8rem }      /* and 2 when the small player is there too: the selected one and the next */
-#aside { position: absolute; right: 9.6rem; top: 20rem }
+#aside { position: absolute; right: 9.6rem; top: 20rem; transition: opacity var(--quick) var(--ease) }
+#aside.gone { opacity: 0 }
+/* What the chosen line is about, as pictures: the one it opens in front, the next ones behind it. One line of words below. */
+.deck { position: relative; width: 70rem }
+.deck figure { position: relative; width: 62rem; aspect-ratio: 16 / 9; border-radius: 2.6rem; overflow: hidden; background: #2b2f36; box-shadow: 0 1.6rem 5rem #0008; animation: deal var(--smooth) var(--ease) }
+.deck figure:not(:first-child) { position: absolute; top: 0; left: 0; animation: none; box-shadow: none; transform-origin: 100% 50% }
+.deck figure:nth-child(1) { z-index: 3 }
+.deck figure:nth-child(2) { z-index: 2; transform: translateX(4rem) scale(.88) }
+.deck figure:nth-child(3) { z-index: 1; transform: translateX(8rem) scale(.76) }
+.deck figure:not(:first-child)::after { content: ""; position: absolute; inset: 0; background: #0009 }
+.deck img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30% }      /* a cut photo keeps its faces */
+.deck i { position: absolute; left: 1.6rem; bottom: 2.4rem; display: flex; align-items: center; height: 5.6rem; padding: 0 1.4rem; border-radius: 1.4rem; background: #000000b8; overflow: hidden; font-style: normal; font-size: 2.6rem; font-weight: 700 }
+.deck i .sign { width: 3rem; height: 3rem; margin: 0 }
+.deck figure:not(:has(img)):not(:has(i)) { display: none }      /* a video without a picture */
+.deck i img { position: static; flex: none; height: auto; aspect-ratio: 1; filter: invert(1) }      /* the black drawings of ui/icons, see watch.css */
+.deck b { position: absolute; left: 0; bottom: 0; width: 100%; height: .8rem; background: #ffffff4d }      /* how far it was watched */
+.deck b::after { content: ""; display: block; height: 100%; background: #fff; transform: scaleX(var(--done)); transform-origin: 0 0 }
+.deck p { position: relative; z-index: 3; width: 62rem; margin-top: 2rem; font-size: 3.2rem; color: #ffffffd9; text-shadow: 0 0 .4rem #000a, 0 0 1rem #000c, 0 0 2.4rem #000c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+@keyframes deal { from { opacity: 0; transform: translateX(var(--deal, 4rem)) scale(.94) } }
 .qr { width: 52rem; height: 52rem; padding: 3rem; border-radius: 3rem; background: #fff }
 .qr img { width: 100%; image-rendering: pixelated }
 
@@ -76,8 +96,8 @@ main { position: absolute; left: 9.6rem; right: 9.6rem; bottom: 6rem }
 #now .on i { color: #000000b8 }
 
 #people { --s: 22rem; display: flex; gap: 3.6rem }
-#people:has(button:nth-child(4)) { --s: 17rem; gap: 2.4rem }         /* more circles are smaller, so that they do not cover the faces in the picture */
-#people:has(button:nth-child(5)) { --s: 14.6rem; gap: 2rem }
+#people:has(button:nth-child(4)) { --s: 17rem; gap: 3.2rem }         /* more circles are smaller, so that they do not cover the faces in the picture */
+#people:has(button:nth-child(5)) { --s: 14.6rem; gap: 2.8rem }
 #people:not(:empty) { margin: 3.6rem 0 1.6rem }
 #people button { position: relative }
 #people i { display: block; width: var(--s); height: var(--s); border-radius: 50%; box-shadow: 0 1rem 3rem #0004; transition: transform var(--quick) var(--ease) }
@@ -119,6 +139,13 @@ body.turn :is(#figure, #lines, #grid, #aside) { animation: turn var(--smooth) va
 /* Opening an app: everything but the photo steps back, and one sentence stands there with the app's icon */
 header, main, #aside { transition: opacity var(--smooth) var(--ease) }
 body:has(#opening) :is(header, main, #aside, #ring) { opacity: 0 }
+/* The photo goes too, slowly: when the app answers, its first moment is the same sign and words on black (.opening in extension/player.css), so nobody sees the pages change */
+#sky { transition: opacity var(--smooth) var(--ease) }
+body:has(#opening:not(.wait)) #sky { opacity: 0; transition: opacity 1.2s var(--ease) }
+/* Evening light: from 21:00 to 6:00 the picture is darker (app.js), because the room is dark too. The glass goes with it. */
+body.evening #sky img.show { opacity: .6 }
+body.evening #sky.quiet img.show { opacity: .42 }
+body.evening .glass > canvas { opacity: .72 }
 #opening { --from: 4rem; position: absolute; inset: 0 9.6rem; display: flex; flex-direction: column; justify-content: center; animation: turn var(--slow) var(--ease) }
 #opening i { width: 40rem; height: 12rem; margin-bottom: 3rem; background: #fff; mask: var(--icon) left center / calc(var(--size) * 1.6) no-repeat }
 #opening h1 { font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em }
@@ -132,6 +159,17 @@ body:has(#opening) :is(header, main, #aside, #ring) { opacity: 0 }
 #opening figure svg { position: absolute; z-index: 1; inset: 0; margin: auto; width: 26rem; height: 26rem; fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round }
 #opening figure::after, #opening figure svg { opacity: 0; transition: opacity var(--slow) var(--ease) }
 #opening.wait figure::after, #opening.wait figure svg { opacity: 1 }
+
+/* The parents' code (scenes/code.js): four marks that fill up */
+body:has(#code) :is(header, main, #aside, #ring) { opacity: 0 }
+#code { --from: 4rem; position: absolute; inset: 0 9.6rem; display: flex; flex-direction: column; justify-content: center; animation: turn var(--smooth) var(--ease) }
+#code h1 { font-size: 7.6rem; line-height: 1.1; font-weight: 700; font-stretch: 118%; letter-spacing: -.02em }
+#code div { display: flex; gap: 2.8rem; margin: 5rem 0 }
+#code i { display: grid; place-items: center; width: 12rem; height: 12rem; border-radius: 2.6rem; background: #ffffff24; box-shadow: inset 0 0 0 .2rem #ffffff40; transition: background var(--quick) var(--ease), transform var(--quick) var(--ease) }
+#code i.full { background: #fff; transform: scale(1.06) }
+#code svg { width: 6rem; height: 6rem; fill: none; stroke: #000; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+#code p { font-size: 3.2rem; color: #ffffffd9 }
+#code :is(h1, p) { text-shadow: 0 0 .4rem #000a, 0 0 1rem #000c, 0 0 2.4rem #000c }
 
 #sample { position: absolute; right: 9.6rem; top: 12.4rem; padding: .5rem 1.8rem; border-radius: 3rem; background: #fff; color: #000; font-weight: 700; font-size: 2.6rem }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

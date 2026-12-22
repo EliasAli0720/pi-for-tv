@@ -468,6 +468,10 @@ try {
   check("Back closes the bar, then Back in that player returns to HomeCore, not to Netflix's pages", closedBar === 0 && (await told('home')).length === 1 && s.path === `/watch/${epId(1, 2, 3)}`, { closedBar, home: await told('home'), s });
   await navigate(`http://127.0.0.1:8766/title/${SHOW + 2}#homecore-watch`, 3.5); s = await state();
   check('a film plays itself', s.path === `/watch/${SHOW + 2}` && s.page === 'player', s);
+  // Netflix asks who watches before it says anything about the title
+  await js(`sessionStorage.homecoreReturn = ${JSON.stringify(JSON.stringify({ id: SHOW + 2, wish: 1 }))}; 1`); gated = true; await navigate('http://127.0.0.1:8766/browse', 4); s = await state(); const asks = s.page;
+  await key('Enter'); await sleep(6); s = await state();
+  check('after the question who is watching the wanted title plays, without another key', asks === 'gate' && s.path === `/watch/${SHOW + 2}` && s.page === 'player', { asks, s });
   await navigate(`http://127.0.0.1:8766/title/${LOCKED}#homecore-watch`, 6); s = await state();
   const why = await js(`document.querySelector('.top .note')?.textContent`); await shot('locked');
   check('a title that Netflix does not play opens its page as usual, which says why', s.path === '/browse' && s.page === 'title' && why === 'Netflix says this cannot be played now.' && await js(`document.querySelector('#product h1').textContent`) === 'Sample locked film', { s, why });

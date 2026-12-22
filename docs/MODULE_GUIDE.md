@@ -39,8 +39,9 @@ export default () => ({
 });
 ```
 
+- A line may carry more: `{ ...line(…), id: 'watch', sign: 'moon', aside: deck(pictures, words) }`. `id`: the selection stays on it when lines change places. `aside`: what stands on the right while the line is chosen, `deck()` in `core.js` makes it from pictures.
 - `ui.show(fn)` opens a sub-screen, `ui.close()` or the Back button closes it. `ui.open('Focus')` changes the tab. `ui.render()` redraws.
-- `ui.overlay(handler)` sends every key to `handler(key)` (Back arrives as `Escape`) until `ui.overlay(null)`. Use it for players.
+- `ui.overlay(handler)` sends every key to `handler(key)` (Back arrives as `Escape`) until `ui.overlay(null)`. Use it for players. A second function is called when the backend sent something, since the page behind is not drawn then.
 - `send(method, '/<name>/...', body)` calls the API and throws an Error with the message to show.
 - Lists may be long, they scroll by themselves.
 - A scene with a tab of its own is entered in `SCENES` in `ui/app.js` and gets its sign in `TABS` in `ui/signs.js`. Every other scene is opened from a line with `ui.show`.
@@ -72,9 +73,11 @@ pytest apps/api
 The scripts in `tests/` drive a browser. The first lines of each file say how to call it and what it needs.
 
 - `node tests/search-words.mjs`: what a spoken sentence means (`parse()` in `ui/scenes/search.js`). Needs no browser.
+- `ssh <your Pi> "sudo python3 - alone" < tests/remote-times.py`: how long a button takes from the Bluetooth remote to HomeCore, with a stand-in remote and the real program. Without `alone` through the television too, which must be on and show HomeCore.
+- `node tests/home-screen.mjs`: HomeCore's own page with the remote's keys, on the real backend with a throwaway database: coming back from an app, a restart, Continue, long lists, TV time, the parents' code. About 2 minutes, needs ffmpeg and port 8113.
 - `node tests/netflix-screen.mjs`, `node tests/primevideo-screen.mjs`, `node tests/disneyplus-screen.mjs`: one streaming screen each, on a local site shaped like the service's, with sample titles and without an account.
 - `node tests/extension-plumbing.mjs`: the wiring between websites and HomeCore in the extension. About 4 minutes, needs openssl and the ports 8000 and 9417.
-- These four start Playwright's Chrome for Testing themselves, from the path in `CHROME` at the top of the file. It is the path on a Mac: change it on another system.
+- These five start Playwright's Chrome for Testing themselves, from the path in `CHROME` at the top of the file. It is the path on a Mac: change it on another system.
 - `tests/appletv.mjs` and `tests/music.mjs` run `appletv.js` and `music.js` on the real sites as a guest, in a browser that you start first with a debug port.
 - `node tests/keys.mjs <debug port> <url> <screenshot prefix> Down Down Enter shot:name` presses keys on any running copy of HomeCore's page and reports what is selected.
 
@@ -176,6 +179,18 @@ Apple Music and Spotify stay open in their own hidden browser tab. `ui/music.js`
 A scene may have `grid: [{ html: '<button>…</button>', ok() }]` and `columns` (4 if missing): pictures in rows, the arrows move in both directions. Its box is `#grid`. `ui.zone()` says where the selection is, `ui.launch({ name, url })` opens a website like an app tile. `play(name)` of `ui/sound.js` plays a sound: `move`, `select`, `back`, `edge`, `listen`, `heard`, `notice`.
 
 ## What a streaming screen tells HomeCore
+
+### The app behind HomeCore
+
+`background.js` keeps two pages ready. While an app is on the screen, HomeCore's page loads behind it after 8 seconds (`BEHIND`): the way back is only a change of tabs, about 0.1 s on the Pi. And the app that was left last stays loaded behind HomeCore, muted, for up to three hours (`KEEP`): its tile brings it back as it was, also in about 0.1 s instead of 5 to 12. If it was playing, it goes back to its first page after 5 seconds (`REST`). TV time and the nightly check close it for good, and another app takes its place.
+
+- HomeCore's page finds the name of the waiting app in `document.documentElement.dataset.ready`. `launch()` in `ui/app.js` then says `open` instead of loading the address. An address with more in it (a title, a search) is always loaded.
+- **HomeCore's page can be hidden for hours.** Then it hears the news and draws nothing. What must not happen behind an app has to ask `document.hidden`, for example the message that the children's time is over (`scenes/watch.js`).
+- Without the page behind it (in the first 8 seconds, or if it did not load) the app's own tab becomes HomeCore, as before.
+
+### The quick menu
+
+`quick.js` opens over every page when Play/Pause is held on the Bluetooth remote, or with F9: the timer of TV time, bedtime, the sounds of the remote, and Home. While it is open the page gets no keys. `sound.js` listens before every screen, so it hands them over (`homecore-quick`). What the menu may change is the list `QUICK` in `background.js`. With a parents' code a running timer cannot be made longer there.
 
 The screens of Netflix, Apple TV, Prime Video and Disney+ are `netflix.js`, `appletv.js`, `primevideo.js` and `disneyplus.js` in `extension/`, each with a stylesheet of the same name. Each draws a TV screen over the service's own page. YouTube has its own version for televisions (`youtube.com/tv`) and opens it only for smart TVs, so `youtube.js` adds "SmartTV; HomeCore" to the browser's name there. All five scripts run in the page's own world. `keys.js` is the keyboard on the screen for signing in, in every frame of Netflix, Apple, Amazon and Disney+. The screens talk to HomeCore through events on `window`, the `detail` is a JSON string. `content.js` passes them to `background.js`, which calls HomeCore.
 

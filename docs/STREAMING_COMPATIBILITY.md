@@ -45,7 +45,8 @@ HomeCore does not bypass DRM, spoof a device or fake HDCP, and it will not. Thes
 - **VP9.** Allowing VP9 on Netflix changed nothing: still H.264 at 540p. The filter stays H.264 only, in Netflix, Disney+, Prime Video and YouTube, because the Pi 4 has no hardware decoder for VP9 or AV1.
 - **Another browser.** Official Google Chrome 159 for ARM64 Linux, with the same Widevine 4.10.3112, gave identical results on Netflix. Changing browsers gains nothing.
 - **Disney+: the size of the window and the browser's own smoothness record.** `decodingInfo` says smooth for 720p and 1080p.
-- **Sharpening.** A sharpening filter over the Disney+ picture lost 309 of 600 frames and was dropped.
+- **Sharpening.** A sharpening filter over the Disney+ picture lost 309 of 600 frames and was dropped. Measured again in December 2026 with films of 24 pictures a second (frames lost of 240): no filter 0, a 3 by 3 filter 118 to 149, an unsharp mask about as many, a filter in one direction only 0 to 31, contrast and colour 0. Sharpening the small picture before it is enlarged costs the same, because Chromium filters at the size of the screen.
+- **Letting the television enlarge the picture.** Calculated on 4K photos: sending 720p instead of 1080p over HDMI gains nothing for a 480p film and 0.35 dB for a 720p film, less than one sees, and the screen would go black for a moment whenever a film starts or ends. Not built.
 - **Android TV inside Raspberry Pi OS (Waydroid).** It runs, but its build for this processor has no Widevine, see below.
 
 ## Not tested
@@ -60,6 +61,8 @@ HomeCore does not bypass DRM, spoof a device or fake HDCP, and it will not. Thes
 
 - The time line of the player bar shows the resolution the Pi receives, in Netflix, Apple TV, Prime Video and Disney+ (`quality()` in each script reads the size of the video element). Nobody is told a higher number.
 - For HD or 4K, use a certified device, such as a streaming box or a games console, on another HDMI input of the television. On this hardware there is no other way.
+- A Mac connected to the television by HDMI is such a device too, for some of the services: Netflix allows up to 2160p in Safari on a Mac and Apple up to 4K in its TV app, while Disney+ limits every computer browser to 720p (the services' own help pages, December 2026; not tried here).
+- AirPlay does not help on a television whose AirPlay is a third-party receiver (it calls itself `AppleTV3,1`): such receivers cannot open Apple's protected films.
 
 ## YouTube
 

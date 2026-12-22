@@ -3,7 +3,9 @@ import asyncio
 import contextlib
 import os
 import re
+import subprocess
 import unicodedata
+from hashlib import sha256
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -22,9 +24,11 @@ AUDIO = {'.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac'
          '.wav': 'audio/wav', '.wma': 'audio/x-ms-wma', '.aiff': 'audio/aiff', '.ape': 'audio/x-ape'}
 IMAGE = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.bmp': 'image/bmp',
          '.heic': 'image/heic', '.tif': 'image/tiff', '.tiff': 'image/tiff'}
+# What ffmpeg takes a file for when it makes a cover. It is named, so that no file can make it read another one.
+FORMATS = {'.mp4': 'mov', '.m4v': 'mov', '.mov': 'mov', '.3gp': 'mov', '.webm': 'matroska', '.mkv': 'matroska', '.avi': 'avi', '.wmv': 'asf', '.mpg': 'mpeg', '.mpeg': 'mpeg', '.ts': 'mpegts', '.m2ts': 'mpegts', '.flv': 'flv'}
 TYPES = {'Movies': VIDEO, 'Music': AUDIO, 'Photos': IMAGE, 'Family videos': VIDEO}
 SCHEMA = '''
-CREATE TABLE IF NOT EXISTS video_positions (path TEXT PRIMARY KEY, position_s REAL NOT NULL, duration_s REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS video_positions (path TEXT PRIMARY KEY, position_s REAL NOT NULL, duration_s REAL NOT NULL, at REAL NOT NULL DEFAULT 0);
 '''
 items = {}                                      # number of files per category, None if its folder is missing. Empty until the first count
 MOST, WALK = 20, 20_000                         # results of a search, and the names it reads before it gives up: a full disk must not keep the Pi busy
@@ -41,6 +45,12 @@ def inside(path):
     if parts[0] in TYPES and all(map(usable, parts)):
         place = root.joinpath(*parts)
         return place if place.resolve() == place else None
+
+
+def contacts():
+    """The folder with pictures for contacts, None if it is missing. It is no category: voice.py offers them as a circle's picture, and they never show up as photos."""
+    place = ROOT.resolve() / 'Contacts'
+    return place if place.is_dir() and not place.is_symlink() else None
 
 
 def look(folder, types):
@@ -85,8 +95,19 @@ async def run():
         await asyncio.sleep(15)
 
 
+def setup():
+    if 'at' not in [c['name'] for c in core.db.execute('PRAGMA table_info(video_positions)')]:      # a database from before 2026-12-23
+        core.db.execute('ALTER TABLE video_positions ADD COLUMN at REAL NOT NULL DEFAULT 0')
+
+
+def recent():
+    """The videos that somebody began and did not finish, the last one first. Those that are gone from the disk are left out."""
+    rows = core.db.execute('SELECT * FROM video_positions WHERE at AND position_s < duration_s * .95 ORDER BY at DESC LIMIT 6').fetchall()
+    return [dict(r) for r in rows if (place := inside(r['path'])) and os.path.isfile(place)]
+
+
 def state():
-    return None if items is None else {'folder': str(ROOT), 'items': items}
+    return None if items is None else {'folder': str(ROOT), 'items': items, 'recent': recent()}
 
 
 def natural(name):
@@ -184,6 +205,42 @@ async def get_file(path: str):
     return Stream(place, media_type=kind, headers={'cross-origin-resource-policy': 'same-origin'})
 
 
+making = asyncio.Lock()                         # one cover at a time: the Pi may be playing something
+
+
+def cover(path):
+    """Runs in a thread. The picture next to a video that has its name, otherwise one out of the video, made once. None if there is none."""
+    place, _ = find_file(path)
+    if TYPES[path.split('/')[0]] is not VIDEO:
+        return None
+    for suffix in ('.jpg', '.jpeg', '.png', '.webp'):
+        if (own := place.with_suffix(suffix)).is_file() and not own.is_symlink():
+            return own
+    about = place.stat()
+    out = core.DATA / 'covers' / (sha256(f'{path}\0{about.st_mtime}\0{about.st_size}'.encode()).hexdigest()[:32] + '.jpg')
+    if not out.exists():
+        out.parent.mkdir(mode=0o700, exist_ok=True)
+        part = out.with_suffix('.part')
+        part.write_bytes(b'')
+        for at in (120, 8, 0):                  # after the titles, or what a short one has
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
+                subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', str(at), '-f', FORMATS[place.suffix.lower()], '-i', place, '-map', '0:v:0', '-frames:v', '1',
+                                '-vf', 'thumbnail=48,scale=960:-2', '-q:v', '4', '-f', 'mjpeg', '-y', part], capture_output=True, timeout=40)
+            if part.stat().st_size:
+                break
+        part.replace(out)                       # an empty one says that nothing can be made of this video
+    return out if out.stat().st_size else None
+
+
+@router.get('/cover')
+async def get_cover(path: str):
+    async with making:
+        picture = await asyncio.to_thread(cover, path)
+    if not picture:
+        raise HTTPException(404, 'This video has no picture')
+    return FileResponse(picture, headers={'cross-origin-resource-policy': 'same-origin'})
+
+
 class Position(BaseModel):
     path: str
     position_s: float = Field(ge=0, lt=1e6)
@@ -195,4 +252,5 @@ async def put_position(new: Position):
     await asyncio.to_thread(find_file, new.path)
     # A video that was only opened for a moment keeps what was known before.
     if new.position_s >= min(10, new.duration_s * .95):
-        core.db.execute('INSERT OR REPLACE INTO video_positions VALUES (?, ?, ?)', (new.path, new.position_s, new.duration_s))
+        core.db.execute('INSERT OR REPLACE INTO video_positions (path, position_s, duration_s, at) VALUES (?, ?, ?, ?)', (new.path, new.position_s, new.duration_s, core.now()))
+        core.changed()

@@ -149,6 +149,11 @@ class Interface(StaticFiles):
     """The browser must ask for a newer version each time, otherwise the TV keeps an old interface after an update.
     Websites opened on the TV must not show the family pictures."""
 
+    def lookup_path(self, path):
+        found = super().lookup_path(path)
+        own = None if found[1] else voice.contact(path)      # a picture that was sent for a contact
+        return (str(own), own.stat()) if own else found
+
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)
         response.headers['cache-control'] = 'no-cache'

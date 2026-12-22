@@ -1,6 +1,7 @@
 // Movies, music, photos and family videos from the media folder of the Pi.
-import { $, esc, line, sample, send, span, state, ui } from '../core.js';
-import { fileUrl, music, photos, title, video } from './player.js';
+import { $, deck, esc, line, sample, send, span, state, ui } from '../core.js';
+import { coverUrl, fileUrl, music, photos, title, video } from './player.js';
+import { over } from './tvtime.js';
 
 const UNIT = { Movies: 'movie', Music: 'song', Photos: 'photo', 'Family videos': 'video' };
 const SAMPLE = { Movies: 24, Music: 310, Photos: 1284, 'Family videos': 17 };
@@ -46,15 +47,17 @@ function folder(path, { error, folder: place, folders = [], files = [] }, refres
   if (kind === 'Photos') {
     previews = [...folders.map(() => ''), ...files.map(f => fileUrl(`${path}/${f.name}`))];
     if (!previews.includes(shown)) shown = '';
-    scene.aside = `<img class="media preview${shown && ' show'}" alt="" ${shown && `src="${esc(shown)}"`}>`;
+    scene.aside = preview(shown);
   }
   return { ...scene, lines: [
     ...folders.map(f => line(f.name, amount(f.items, unit), () => open(`${path}/${f.name}`))),
-    ...files.map((f, i) => line(title(f.name), OK[kind] === watch ? progress(f) : kind === 'Music' ? `${i + 1} of ${files.length}` : '', () => OK[kind](path, files, i, refresh))),
+    ...files.map((f, i) => ({ ...line(title(f.name), OK[kind] === watch ? progress(f) : kind === 'Music' ? `${i + 1} of ${files.length}` : '', () => OK[kind](path, files, i, refresh)),
+      ...(OK[kind] === watch ? { aside: `<i class="media"></i>${deck([coverUrl(`${path}/${f.name}`)], '', f.left_s ? `<b style="--done:${(f.position_s / (f.position_s + f.left_s)).toFixed(3)}"></b>` : '')}` } : {}) })),
   ] };
 }
 
 function watch(path, files, i, refresh) {
+  if (over()) throw new Error(over().join('. '));      // said in the line of the film
   const f = files[i], play = from => video(`${path}/${f.name}`, from, refresh);
   if (!f.left_s) return play(0);
   ui.show(() => ({
@@ -65,6 +68,7 @@ function watch(path, files, i, refresh) {
 
 // The selected photo appears next to the list as soon as the selection rests.
 let previews = [], shown = '', resting;
+const preview = src => `<img class="media preview${src && ' show'}" alt="" ${src && `src="${esc(src)}"`}>`;
 $('#lines').addEventListener('focusin', e => {
   const box = $('.preview'), src = box && previews[[...e.currentTarget.children].indexOf(e.target)];
   clearTimeout(resting);
@@ -74,6 +78,6 @@ $('#lines').addEventListener('focusin', e => {
     shown = src;
     if (!src) return;
     box.src = src;
-    box.decode().then(() => box.classList.add('show'), () => {});                           // a photo the TV cannot show has no preview
+    box.decode().then(() => { box.classList.add('show'); if (box.parentNode && shown === src) box.parentNode.shown = preview(src); }, () => {});      // a photo the TV cannot show has no preview. shown: the next drawing finds it as it is (fill in app.js)
   }, 250);
 });

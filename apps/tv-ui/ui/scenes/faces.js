@@ -1,11 +1,12 @@
-// Round pictures of the family, cut out by make-family.py. Used to choose who is in a circle, and the child's own picture.
-import { ui } from '../core.js';
+// Round pictures of the family, cut out by make-family.py, and before them the ones that were sent for contacts (apps/api/voice.py). Used to choose who is in
+// a circle, and the child's own picture.
+import { sample, send, ui } from '../core.js';
 
-export const faces = fetch('img/faces/list.json').then(r => r.json()).catch(() => []);
+export const faces = fetch('img/faces/list.json').then(r => r.ok ? r.json() : []).catch(() => []);
 
 // Shows all of them. The first one is what was there in the beginning (html). It opens on the one in use (now). OK hands the chosen one to done(picture), null for the first.
 export async function choose(title, first, now, done) {
-  const all = [null, ...await faces], WIDE = 8;
+  const sent = sample ? [] : await send('GET', '/voice/contacts').catch(() => []), all = [...new Set([null, ...sent, ...await faces])], WIDE = 8;
   document.body.insertAdjacentHTML('beforeend', `<div id="faces"><h1>${title}</h1><div><div>${all.map(f => `<button>${f ? `<img src="img/faces/${f}.jpg" alt="">` : first}</button>`).join('')}</div></div></div>`);
   const el = document.querySelector('#faces'), grid = el.querySelector(':scope > div > div'), buttons = [...grid.children];
   let at = Math.max(0, all.findIndex(f => `faces/${f}` === now));      // OK right away changes nothing

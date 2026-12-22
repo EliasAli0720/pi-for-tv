@@ -1,5 +1,7 @@
 import asyncio
 import os
+import shutil
+import subprocess
 from urllib.parse import quote
 
 import pytest
@@ -33,14 +35,14 @@ def api(root, api):
 
 
 def test_items_are_counted_with_subfolders(api, root):
-    assert api.state()['media'] == {'folder': str(root), 'items': {'Movies': 3, 'Music': 2, 'Photos': 3, 'Family videos': None}}
+    assert api.state()['media'] == {'folder': str(root), 'items': {'Movies': 3, 'Music': 2, 'Photos': 3, 'Family videos': None}, 'recent': []}
     (root / 'Family videos').mkdir(); (root / 'Movies/Heat.mp4').unlink()
     api.run(media.scan)
     assert api.state()['media']['items'] == {'Movies': 2, 'Music': 2, 'Photos': 3, 'Family videos': 0}
 
 
 def test_not_counted_yet_is_not_missing(root):
-    assert media.state() == {'folder': str(root), 'items': {}}
+    assert media.state() == {'folder': str(root), 'items': {}, 'recent': []}
 
 
 def test_missing_folder(api, root, monkeypatch):
@@ -238,3 +240,32 @@ def test_a_search_does_not_block(api, monkeypatch):
     monkeypatch.setattr(media, 'search', lambda words: (__import__('time').sleep(.3), search(words))[1])
     n, found = api.run(ticks_while_searching)
     assert n > 10 and found == [{'path': 'Movies/Heat.mp4', 'folder': False}]
+
+
+def test_videos_to_go_on_with(api, root):
+    assert api.state()['media']['recent'] == []
+    api.save('Movies/Heat.mp4', 600, 6000); api.wait(1); api.save('Movies/part 2.MP4', 50, 1000)
+    assert [(r['path'], r['position_s'], r['duration_s']) for r in api.state()['media']['recent']] == [('Movies/part 2.MP4', 50, 1000), ('Movies/Heat.mp4', 600, 6000)]
+    api.save('Movies/part 2.MP4', 990, 1000); assert [r['path'] for r in api.state()['media']['recent']] == ['Movies/Heat.mp4']      # watched
+    (root / 'Movies/Heat.mp4').unlink(); assert api.state()['media']['recent'] == []
+
+
+def test_positions_from_before_their_time_was_kept(api):
+    api.save('Movies/Heat.mp4', 600, 6000)
+    core.db.execute('ALTER TABLE video_positions DROP COLUMN at')
+    api.run(media.setup); api.run(media.setup)
+    assert api.list('Movies').json()['files'][0]['position_s'] == 600 and api.state()['media']['recent'] == []
+
+
+def test_covers(api, root, tmp_path):
+    get = lambda path: api.get('/api/media/cover', params={'path': path})
+    assert get('Movies/Heat.mp4').status_code == 404 and get('Music/Album/2 Second.flac').status_code == 404 and get('../secret/secret.mp4').status_code == 404      # its content is no film
+    if not shutil.which('ffmpeg'):
+        pytest.skip('needs ffmpeg')
+    made = root / 'Movies/Short one.mp4'
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=5:duration=3', '-pix_fmt', 'yuv420p', made], check=True)
+    r = get('Movies/Short one.mp4')
+    assert r.status_code == 200 and r.content[:3] == b'\xff\xd8\xff' and r.headers['cross-origin-resource-policy'] == 'same-origin'
+    assert len(list((core.DATA / 'covers').glob('*.part'))) == 0
+    (root / 'Movies/Short one.jpg').write_bytes(b'a poster'); assert get('Movies/Short one.mp4').content == b'a poster'
+    playlist = root / 'Movies/list.ts'; playlist.write_text(f'#EXTM3U\n#EXTINF:1,\n{made}\n'); assert get('Movies/list.ts').status_code == 404                    # a file that points to another one gets nothing

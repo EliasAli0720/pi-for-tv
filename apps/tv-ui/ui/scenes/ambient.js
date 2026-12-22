@@ -12,6 +12,7 @@ let idle = performance.now(), el, photos, left = [], turned, turns = 0, corner =
 
 export const settings = () => [
   line('Sounds', state.dashboard?.sounds === false ? 'Off' : 'On', () => send('PUT', '/dashboard', { sounds: state.dashboard?.sounds === false })),
+  { ...line('Evening light', state.dashboard?.evening === false ? 'Off' : 'On, a darker picture and quiet sounds from 21:00 to 6:00', () => send('PUT', '/dashboard', { evening: state.dashboard?.evening === false })), sign: 'moon' },
   line('Photos when idle', wait() ? `After ${wait()} minutes` : 'Off', () => send('PUT', '/dashboard', { ambient_min: next(WAITS, wait()) })),
 ];
 

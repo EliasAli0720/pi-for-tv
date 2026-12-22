@@ -18,10 +18,12 @@ It was built for one family's living room and is shared as it is. It is not a pr
 - Weather next to the clock, for the place you choose.
 - The family calendar, from a calendar link.
 - How many sleeps until a festival or a birthday.
-- Continue watching, across the streaming apps.
+- Continue watching, across the streaming apps and your own films, with the picture of each title and how far it was watched.
+- The app you left last stays ready: its tile brings it back in a moment, as you left it.
 - A shelf of pictures for the children: one press starts their favourite.
 - Photos while nobody uses the TV.
 - One search for all apps and your own media, by letters or by voice.
+- Evening light: from 21:00 to 6:00 a darker picture and quieter sounds.
 - Family mode hides Focus and Network.
 
 **Streaming**
@@ -46,7 +48,7 @@ It was built for one family's living room and is shared as it is. It is not a pr
 
 **Your own media**
 
-- Films, music, photos and family videos from a folder on the Pi. A film continues where you stopped.
+- Films, music, photos and family videos from a folder on the Pi. A film continues where you stopped. Films show a cover: a picture next to the file with the same name, or one out of the film.
 - Photos of this day in other years show up by themselves.
 - AirDrop to a Mac at home can pass pictures, music and videos on to the TV.
 
@@ -60,12 +62,13 @@ It was built for one family's living room and is shared as it is. It is not a pr
 **Phones**
 
 - Scan a code on the TV, and your phone gets a page from the Pi, in the home network only.
-- Send photos and videos to the TV, type words for the TV, add tasks, set TV time.
+- Send photos and videos to the TV, pictures for the circles of your contacts, type words for the TV, add tasks, set TV time.
 
 **TV time**
 
 - A timer ("30 more minutes") and a time for each day.
-- When it runs out, the streaming app closes and the TV says why.
+- When it runs out, the streaming app or your own film closes and the TV says why.
+- A parents' code of four arrows, if you want one, so that only you give more time. A paired phone can take it away if you forget it.
 - Bedtime turns the TV off after some minutes (with the Samsung remote set up).
 
 **Focus**
@@ -75,7 +78,7 @@ It was built for one family's living room and is shared as it is. It is not a pr
 **Network and system**
 
 - The Network tab measures the connection and says in one sentence what works and what to do. It has a speed test and a list of outages.
-- A daily backup of the database.
+- A daily backup of the database. With the helper on a Mac, a copy of everything that only the Pi has goes there once a day.
 - A watchdog that restarts a screen that stopped answering, and a page in Settings with the Pi's temperature, memory and storage, where you can restart the screen or the Pi.
 
 Not every feature was tried on a real TV yet, see "Good to know".
@@ -88,7 +91,7 @@ Not every feature was tried on a real TV yet, see "Good to know".
 - **Family Voice uses unofficial programs** for WeChat (`wx`) and WhatsApp (`wacli`). They sign in like the desktop apps do. That is against the terms of both services, and an account can be blocked. Use an account made only for the TV, never your own. They run locked in, without network, see "Outside programs" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Keep it inside your home network.** The backend listens on port 8000 for the phone page. A stranger in your Wi-Fi gets only that page and the pairing call. Do not open the port to the internet.
 - **The ad filter does not remove the video ads of YouTube or Netflix.** Those come from the same addresses as the films.
-- **Built and tested on a computer, but not yet tried on a real TV:** the watchdog, the phone page with a real phone, pictures from the family groups, voice commands from the home screen, the children's shelf, photos while nobody uses the TV, TV time closing an app, Prime Video with an account, playback in Spotify, and a few buttons of the player bar (start over, next episode, episodes, skip intro).
+- **Built and tested on a computer or on the Pi, but not yet seen on a real TV:** the quick menu, the app that stays ready, covers of own films, the parents' code, evening light, the watchdog, the phone page with a real phone, pictures from the family groups, voice commands from the home screen, the children's shelf, photos while nobody uses the TV, TV time closing an app, Prime Video with an account, playback in Spotify, and a few buttons of the player bar (start over, next episode, episodes, skip intro).
 - Not built: smart home, ESP32 devices.
 
 ## The remote
@@ -107,7 +110,7 @@ There is no mouse and no keyboard on the sofa. Everything works with six buttons
 | OK | Open, choose, play or pause |
 | Back | One step back. In a streaming app, holding it for a second returns to HomeCore |
 | Home | Back to HomeCore's home screen from anywhere |
-| Play/Pause | Pauses and continues music and films |
+| Play/Pause | Pauses and continues music and films. Held, it opens the quick menu over any app: TV timer, bedtime, sounds of the remote, Home |
 | Microphone (Samsung remote) | Hold and talk: a search in a streaming app, a voice message on a family circle's page |
 
 To type, a keyboard comes up on the screen wherever a service asks for an email, a password or a search. A paired phone can type for the TV too. Volume and power stay with the TV.

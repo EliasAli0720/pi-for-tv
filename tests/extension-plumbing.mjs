@@ -111,6 +111,7 @@ all: try {
   }, 15);
   const js = x => run(x, page), inWorker = x => run(x, worker);
   await inWorker('Date.prototype.getHours = () => 12, 1');      // the clock of the nightly check: noon, until this test makes it night
+  await inWorker('BEHIND = 1e8');                      // HomeCore's page does not wait behind the apps yet, the last checks are about that
   const tabs = async () => JSON.parse(await inWorker(`chrome.tabs.query({}).then(all => JSON.stringify(all.map(t => ({ url: t.url || t.pendingUrl || '', there: !!t.url, active: t.active, muted: t.mutedInfo.muted, audible: t.audible }))))`));
   const front = async () => (await tabs()).find(t => t.active)?.url, checking = async () => (await tabs()).filter(t => t.url.endsWith('#homecore-check'));
   const open = async url => { await cmd('Page.navigate', { url }, page); await until(() => js(`document.readyState === 'complete' && location.host === '${new URL(url).host}'`)); };
@@ -131,7 +132,7 @@ all: try {
   for (const p of (await state()).watch.shelf) await fetch(`${API}watch/shelf/${p.id}`, { method: 'DELETE' });      // what an earlier run left in the trial copy
   await put('watch/prefs', { audio: 'de', subtitles: 'off', skip_intro: true }); await sleep(.5);
   await open('https://www.netflix.com/browse');
-  const sounds = (await state()).dashboard.sounds !== false, wanted = { audio: 'de', subtitles: 'off', skip_intro: true, sounds, shelf: [], over: false };
+  const sounds = (await state()).dashboard.sounds !== false, wanted = { audio: 'de', subtitles: 'off', skip_intro: true, sounds, evening: true, shelf: [], over: false };
   let kept = await until(() => js('document.documentElement.dataset.homecorePrefs')), prefs = await heard('prefs');
   check('a page has the prefs at its start, in the event and on its top element', kept === JSON.stringify(wanted) && JSON.stringify(prefs[0]) === kept, { kept, prefs });
   check('another app still pauses the music behind it', await until(paused) === 1, await paused());
@@ -194,7 +195,7 @@ all: try {
   await send('watch', film('From another site')); await send('sleep', { minutes: 30 }); await sleep(1.5);
   check('what another website says is dropped', !(await state()).watch.recent.some(r => r.title === 'From another site') && (await state()).family.bedtime === null, await state());
   kept = JSON.parse(await until(() => js('document.documentElement.dataset.homecorePrefs')) || '{}');
-  check('another website only hears whether the remote makes sounds', JSON.stringify(kept) === JSON.stringify({ sounds }), kept);
+  check('another website only hears whether the remote makes sounds', JSON.stringify(kept) === JSON.stringify({ sounds, evening: true }), kept);
 
   // YouTube's TV page
   await open('https://www.youtube.com/tv#/watch?v=sample0001A&list=PLsample');
@@ -271,6 +272,59 @@ all: try {
   if (!real) check('beats go on during the check, HomeCore\'s own page answers them', beats(started) >= 3, said.slice(-6));
   await poke(); await sleep(2.5);
   check('and no second check in the same night', (await checking()).length === 0, await tabs());
+
+  // The quick menu: Play/Pause held on the remote, F9 here
+  if (!real) {
+    broken = silent = ''; await open('https://www.netflix.com/browse');
+    const key = async (name, code, session = page) => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }, session); await sleep(.25); };
+    const calls = path => got.filter(g => g.call === 'PUT ' + path).map(g => JSON.stringify(g.body)).join();
+    await js(`window.keys = []; addEventListener('keydown', e => keys.push(e.key)); 1`); tell(); await sleep(.3);
+    await key('F9', 120);
+    check('Play/Pause held opens the quick menu over the page', await until(() => shown('TV time has no timer')), await shown('TV'));
+    await key('Enter', 13); check('OK on the clock: the apps end in 15 minutes', calls('tvtime/timer') === '{"minutes":15}' && await shown('TV time ends in 15 min'), calls('tvtime/timer'));
+    await key('Enter', 13); await key('ArrowRight', 39); await key('Enter', 13); check('again, 30 minutes; next to it the TV goes off in 15', calls('tvtime/timer').endsWith('{"minutes":30}') && calls('family/bedtime').endsWith('{"minutes":15}') && await shown('TV goes off in 15 min'), [calls('tvtime/timer'), calls('family/bedtime')]);
+    if (process.env.PICTURE) fs.writeFileSync(process.env.PICTURE, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' }, page)).data, 'base64'));
+    await key('ArrowRight', 39); await key('Enter', 13); check('and the sounds of the remote go off', calls('dashboard').endsWith('{"sounds":false}'), calls('dashboard'));
+    check('the page got none of these keys', await js('keys.join()') === '', await js('keys.join()'));
+    await key('Escape', 27); await sleep(.4); await key('ArrowLeft', 37);
+    check('Back closes only the menu, then the page has its keys again', !await shown('Sounds of the remote') && await js('keys.join()') === 'ArrowLeft' && (await front()).startsWith('https://www.netflix.com'), [await js('keys.join()'), await front()]);
+    await js(`dispatchEvent(new CustomEvent('homecore-quick', { detail: 'F9' })); dispatchEvent(new KeyboardEvent('keydown', { key: 'F9' })); 1`); await sleep(.5);
+    check('a page cannot open it', !await shown('TV time '), 0);
+    await put('family/bedtime', { minutes: 0 });
+  }
+
+  // An app stays loaded behind HomeCore, and HomeCore waits behind an app
+  if (!real) {
+    await inWorker('Date.prototype.getHours = () => 12, BEHIND = 700');
+    const at = async url => (await tabs()).find(t => t.url.startsWith(url)), apps = async () => (await tabs()).filter(t => /netflix|disney|youtube/.test(t.url));
+    broken = silent = ''; await open('https://www.netflix.com/browse'); await js('window.mark = 7');
+    check('while an app is open HomeCore loads behind it', (await until(() => at(HOME)))?.active === false && (await front()).startsWith('https://www.netflix.com'), await tabs());
+    const home = await attach(t => t.type === 'page' && t.url.startsWith(HOME)), homeKey = async () => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 }, page); };
+    const waiting = () => run('document.documentElement.dataset.ready', home), openIt = () => run(`dispatchEvent(new CustomEvent('homecore-do', { detail: 'open' }))`, home);
+    await inWorker('connect()'); await sleep(.5);      // as after a start: the scripts come a second time
+    await run('window.mark = 8', home); await homeKey();
+    check('the Home key changes to it, nothing is loaded again', await until(async () => await front() === HOME) && await run('window.mark', home) === 8, await tabs());
+    check('the app stays behind it, muted, and HomeCore knows which one', (await until(async () => (await at('https://www.netflix.com'))?.muted && await waiting() === 'Netflix')) === true, [await tabs(), await waiting()]);
+    for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: 'F9', code: 'F9', windowsVirtualKeyCode: 120 }, home);
+    const over = async () => (JSON.stringify(await cmd('DOM.getDocument', { depth: -1, pierce: true }, home)).match(/TV time has no timer/g) ?? []).length;
+    check('the quick menu opens over HomeCore too, once', await until(async () => await over() === 1), await over());
+    for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, home);
+    const stops = await paused(); await openIt();
+    check('its tile brings it back as it was, with sound, and the music pauses', await until(async () => (await front()).startsWith('https://www.netflix.com')) && !(await at('https://www.netflix.com')).muted && await js('window.mark') === 7 && await until(async () => await paused() === stops + 1), await tabs());
+    await homeKey(); await until(async () => await front() === HOME); await openIt(); await until(async () => (await front()).startsWith('https://www.netflix.com'));
+    fake.timer = 0; tell();
+    check('when TV time is over it closes and does not stay', await until(async () => await front() === HOME && !(await apps()).length) && await until(async () => await waiting() === ''), [await tabs(), await waiting()]);
+    fake.timer = null; tell();
+    await cmd('Page.navigate', { url: 'https://www.disneyplus.com/home' }, home);      // a tile, as app.js opens it
+    const second = await until(async () => { const l = await tabs(); return l.some(t => t.url === HOME) && l.find(t => t.active)?.url.startsWith('https://www.disneyplus.com') && l; });
+    check('an app opened from HomeCore takes its place, and a new page of HomeCore waits behind it', !!second, await tabs());
+    await cmd('Page.enable', {}, home); for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key: 'Home', code: 'Home', windowsVirtualKeyCode: 36 }, home);
+    await until(async () => await front() === HOME); const later = await attach(t => t.type === 'page' && t.url.startsWith(HOME));
+    await cmd('Page.navigate', { url: 'https://www.netflix.com/browse' }, later);
+    check('only one app stays: the next one closes the one before', await until(async () => (await front()).startsWith('https://www.netflix.com') && (await apps()).length === 1), await tabs());
+    await until(() => at(HOME)); broken = 'www.netflix.com'; await cmd('Page.navigate', { url: 'https://www.netflix.com/title/1' }, later);
+    check('an app that stops loading leads to HomeCore with the reason, once', await until(async () => (await front())?.startsWith(HOME) && (await tabs()).filter(t => t.url.startsWith(HOME)).length === 1), await tabs());
+  }
 } finally {
   chrome.kill(); sites.close(); homecore?.close(); for (const s of sockets) s.destroy();
   await sleep(1); fs.rmSync(DIR, { recursive: true, force: true });

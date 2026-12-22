@@ -9,19 +9,45 @@ const musicTabs = () => chrome.tabs.query({ url: PAGES.map(p => p + '*') });
 const toMusic = async action => { for (const t of await musicTabs()) chrome.tabs.sendMessage(t.id, { do: action }).catch(() => { }); };
 const toHome = async state => { for (const t of await chrome.tabs.query({ url: HOME + '*' })) chrome.tabs.sendMessage(t.id, { music: JSON.stringify(state) }).catch(() => { }); };
 
-async function goHome(tabId, query = '') {
-  const tabs = await chrome.tabs.query({}), music = tabs.find(t => t.id === tabId && isMusic(t.url) && !query);
+// The app that was left last stays loaded behind HomeCore, muted, so its tile opens it at once (kept, reopen). And while an app is on the screen,
+// HomeCore's page waits behind it: the way back is only a change of tabs. Until it is there, the app's own tab becomes HomeCore, as it always did.
+let BEHIND = 8000, KEEP = 3 * 3600e3;                // ms: when HomeCore's page loads behind an app (the app comes first), and how long an app stays
+const REST = 5000;                                   // ms after which an app that was left in the middle of a film goes back to its first page
+let until = 0, resting;
+const isHome = t => t.url?.startsWith(HOME);
+const kept = async () => (await chrome.tabs.query({})).find(t => !t.active && appOf(t.url) && t.id !== check?.tab);
+const ready = (home, app = '') => chrome.tabs.sendMessage(home, { ready: app }).catch(() => { });      // home.js writes it onto HomeCore's page, app.js reads it there
+async function drop() {                              // the app behind HomeCore goes
+  const t = await kept(), home = (await chrome.tabs.query({})).find(isHome);
+  if (t && home?.active) { chrome.tabs.remove(t.id); ready(home.id); }
+}
+async function reopen() {
+  const t = await kept();
+  if (!t) return;
+  clearTimeout(resting); toMusic('pause');
+  chrome.tabs.update(t.id, { muted: false, active: true });
+}
+
+// close: the app does not stay, its time is over.
+async function goHome(tabId, query = '', close = false) {
+  const tabs = await chrome.tabs.query({}), from = tabs.find(t => t.id === tabId), music = from && isMusic(from.url) && !query;
+  const waits = !query && tabs.find(t => isHome(t) && t.id !== tabId), app = waits && !close && !music && appOf(from?.url);
   let home = tabId;
-  if (!music) await chrome.tabs.update(tabId, { url: HOME + query, active: true });
-  else {
-    home = tabs.find(t => t.url.startsWith(HOME))?.id;
-    if (home) await chrome.tabs.update(home, { active: true }); else home = (await chrome.tabs.create({ url: HOME })).id;
+  if (waits) await chrome.tabs.update(home = waits.id, { active: true });
+  else if (music) home = (await chrome.tabs.create({ url: HOME })).id;
+  else await chrome.tabs.update(tabId, { url: HOME + query, active: true });
+  clearTimeout(resting);
+  if (app) {
+    chrome.tabs.update(tabId, { muted: true }); until = Date.now() + KEEP;
+    if (from.audible) resting = setTimeout(async () => { if ((await kept())?.id === tabId) chrome.tabs.update(tabId, { url: APPS[app] }); }, REST);
   }
-  for (const t of tabs) if (t.id !== home && t.id !== tabId && !isMusic(t.url)) chrome.tabs.remove(t.id);
+  for (const t of tabs) if (t.id !== home && !isMusic(t.url) && !(app && t.id === tabId) && t.id !== check?.tab) chrome.tabs.remove(t.id);
+  if (waits) ready(home, app || '');
 }
 
 async function act(action) {                         // a button of the small player in HomeCore
-  if (action === 'show') { const [t] = await musicTabs(); if (t) chrome.tabs.update(t.id, { active: true }); }
+  if (action === 'open') reopen();
+  else if (action === 'show') { const [t] = await musicTabs(); if (t) chrome.tabs.update(t.id, { active: true }); }
   else if (action.startsWith('start:')) chrome.tabs.create({ url: MUSIC[action.slice(6)] + '#homecore-play', active: false });
   else toMusic(action);
 }
@@ -44,28 +70,36 @@ function told(message, sender) {
 }
 
 // What a screen gets back: the family's choices, and of the shelf only its own app's part, for the name of its pin button.
-// So no website learns what is on the shelf from the others, and any other website only whether the remote makes sounds (sound.js).
+// So no website learns what is on the shelf from the others, and any other website only whether and how loud the remote sounds (sound.js).
 // over: TV time is over for what is open now (apps/api/tvtime.py): the timer ran out, or the time of today is used up.
 let prefs;
-const prefsFor = url => { const app = appOf(url); return prefs && JSON.stringify(app ? { ...prefs, shelf: prefs.shelf.filter(u => appOf(u) === app) } : { sounds: prefs.sounds }); };
+const prefsFor = url => { const app = appOf(url); return prefs && JSON.stringify(app ? { ...prefs, shelf: prefs.shelf.filter(u => appOf(u) === app) } : { sounds: prefs.sounds, evening: prefs.evening }); };
 async function know(dashboard, watch, tvtime) {
-  const now = { audio: watch?.prefs?.audio ?? '', subtitles: watch?.prefs?.subtitles ?? '', skip_intro: !!watch?.prefs?.skip_intro, sounds: dashboard.sounds !== false, shelf: (watch?.shelf ?? []).map(p => p.url), over: !!tvtime?.stop };
+  const now = { audio: watch?.prefs?.audio ?? '', subtitles: watch?.prefs?.subtitles ?? '', skip_intro: !!watch?.prefs?.skip_intro, sounds: dashboard.sounds !== false, evening: dashboard.evening !== false, shelf: (watch?.shelf ?? []).map(p => p.url), over: !!tvtime?.stop };
   if (JSON.stringify(now) === JSON.stringify(prefs)) return;
   prefs = now;
   for (const t of await chrome.tabs.query({})) chrome.tabs.sendMessage(t.id, { prefs: prefsFor(t.url) }, { frameId: 0 }).catch(() => { });
 }
 
+// The quick menu (quick.js): what it shows, and the three things it may change.
+const QUICK = { 'tvtime/timer': b => [0, 15, 30, 45, 60, 90].includes(b?.minutes), 'family/bedtime': b => [0, 15, 30, 45, 60, 90].includes(b?.minutes), dashboard: b => typeof b?.sounds === 'boolean' && Object.keys(b).length === 1 };
+let quick;
+const minutes = end => end && end * 1000 > Date.now() ? Math.ceil((end * 1000 - Date.now()) / 60000) : 0;
+
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
   if (message === 'prefs') return answer(prefsFor(sender.url));      // a page asks at its start
+  if (message === 'ready') { kept().then(t => answer(t ? appOf(t.url) : '')); return true; }      // and HomeCore's, which app waits behind it
   if (sender.tab.id === check?.tab && !message.health) return;       // a page of the nightly check only says how it is
+  if (message === 'quick') return answer(quick && { ...quick, timer: minutes(quick.timer), bedtime: minutes(quick.bedtime) });
+  if (message.quick) return QUICK[message.quick]?.(message.body) && void api('PUT', message.quick, message.body);
   if (message === 'home') goHome(sender.tab.id);
   else if (message === 'show') chrome.tabs.update(sender.tab.id, { active: true });
   else if (message.music) toHome(JSON.parse(message.music));
   else if (message.do) act(message.do);
   else told(message, sender);
 });
-// After a start the first page opens before this extension is ready, so it gets its connection now.
-const connect = async () => { for (const t of await chrome.tabs.query({ url: HOME + '*' })) chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['home.js'] }).catch(() => { }); };
+// After a start the first page opens before this extension is ready, so it gets its scripts now. Each one runs only once in a page.
+const connect = async () => { for (const t of await chrome.tabs.query({ url: HOME + '*' })) for (const file of ['home.js', 'notice.js', 'quick.js']) chrome.scripting.executeScript({ target: { tabId: t.id }, files: [file] }).catch(() => { }); };
 connect(); setTimeout(connect, 3000);
 chrome.runtime.onStartup.addListener(connect);       // makes Chromium run this file at every start
 
@@ -76,13 +110,25 @@ chrome.webNavigation.onCommitted.addListener(async d => {
   for (const t of await musicTabs()) if (t.id !== d.tabId) chrome.tabs.remove(t.id);
 });
 
+// An app opened: the one before leaves, and after a while HomeCore's page loads behind it.
+chrome.webNavigation.onCommitted.addListener(async d => {
+  if (d.frameId || !appOf(d.url) || (await front())?.id !== d.tabId) return;
+  for (const t of await chrome.tabs.query({})) if (t.id !== d.tabId && appOf(t.url) && t.id !== check?.tab) chrome.tabs.remove(t.id);
+  setTimeout(async () => {
+    const t = await front();
+    if (t?.id === d.tabId && appOf(t.url) && !(await chrome.tabs.query({})).some(isHome)) chrome.tabs.create({ url: HOME, active: false });
+  }, BEHIND);
+});
+
 // A browser error page has no way back with a remote, so never stay on one.
 chrome.webNavigation.onErrorOccurred.addListener(d => {
   if (d.frameId || d.error === 'net::ERR_ABORTED') return;
   if (d.tabId === check?.tab) return check.done('The page did not load');      // the nightly check: often the network, not the screen
   if (d.url.endsWith('#homecore-play')) { chrome.tabs.remove(d.tabId); return toHome({ failed: true }); }      // the hidden page did not load
-  if (d.url.startsWith(HOME)) setTimeout(() => goHome(d.tabId), 2000);      // the backend is restarting
-  else goHome(d.tabId, '?failed');
+  setTimeout(async () => {                             // HomeCore's page: the backend is restarting. Behind an app nothing comes to the front, and an app that was left just goes
+    const home = d.url.startsWith(HOME), seen = (await chrome.tabs.get(d.tabId).catch(() => { }))?.active;
+    if (seen) goHome(d.tabId, home ? '' : '?failed'); else if (seen === false) home ? chrome.tabs.update(d.tabId, { url: HOME }) : drop();
+  }, d.url.startsWith(HOME) ? 2000 : 0);
 });
 
 // Websites are made for a desk. From the sofa they need larger text. YouTube's TV version is large already.
@@ -155,7 +201,7 @@ function listen() {
       warned = step;
     }
     // The whole state: after every change, and every 10 s. The check only while foreign sites work: with the Mac asleep all four would look broken.
-    if (dashboard) { know(dashboard, watch, tvtime); limit(tvtime); if (['ok', 'slow'].includes(network?.verdict)) nightly(watch?.checked); }
+    if (dashboard) { quick = { timer: tvtime?.timer?.end, bedtime: family?.bedtime, sounds: dashboard.sounds !== false, locked: !!tvtime?.locked }; know(dashboard, watch, tvtime); limit(tvtime); if (['ok', 'slow'].includes(network?.verdict)) nightly(watch?.checked); }
   };
 }
 listen();
@@ -167,7 +213,7 @@ chrome.webNavigation.onCommitted.addListener(d => { if (!d.frameId) hear(); });
 async function limit(time) {
   const t = await front(), app = appOf(t?.url);
   const left = app && time?.left_s != null ? Math.ceil(time.left_s / 60) : null, step = left > 0 ? WARN.findLast(m => left <= m) : null;
-  if (app && time?.stop) goHome(t.id);
+  if (app && time?.stop) goHome(t.id, '', true);
   else if (step && spent !== step) notice(left === 1 ? 'TV time ends in 1 minute' : `TV time ends in ${left} minutes`);
   spent = step;
 }
@@ -179,6 +225,7 @@ setInterval(async () => {
   const well = t && (!/^https?:/.test(t.url) || t.status === 'loading'
     || await Promise.race([chrome.tabs.sendMessage(t.id, 'ping', { frameId: 0 }).catch(() => false), new Promise(r => setTimeout(r, 5000))]));
   if (well && ears?.readyState === 1) ears.send('beat');
+  if (until && Date.now() > until) { until = 0; drop(); }
 }, 15000);
 
 // Every night between 3 and 5, while HomeCore is on the screen and nothing sounds, each service that HomeCore draws a screen for is opened
@@ -191,6 +238,7 @@ async function nightly(last) {
   check = {};
   try {
     if ((await chrome.tabs.query({ audible: true })).length) return;
+    await drop();
     for (const app of CHECKED) {
       if (!(await front())?.url?.startsWith(HOME)) return;
       const tab = await chrome.tabs.create({ url: APPS[app] + '#homecore-check', active: false });

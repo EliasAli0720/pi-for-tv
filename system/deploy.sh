@@ -24,7 +24,7 @@ sudo rm -rf /opt/homecore/extension; sudo mkdir -p $EXT; sudo rsync -a --chown=r
 sudo install -m 644 ~/homecore/homecore-{api,dns,dns-switch,repair}.service ~/homecore/homecore-{dns-switch,repair}.path ~/homecore/homecore-remote@.service ~/homecore/homecore-{bluetooth-remote,mac,whatsapp,wechat,wechat-net,dictation,power}.service ~/homecore/homecore-silk{.socket,@.service} /etc/systemd/system/
 sudo groupadd -rf homecore; sudo install -d /opt/homecore/empty
 # The backend may write into three folders of the media: what phones send, and the pictures from the family groups. The user of the screen still owns them and can tidy up.
-sudo install -d -o $ME -g homecore -m 2775 /srv/homecore/Photos/Phone "/srv/homecore/Family videos/Phone"
+sudo install -d -o $ME -g homecore -m 2775 /srv/homecore/Photos/Phone "/srv/homecore/Family videos/Phone" /srv/homecore/Contacts
 sudo groupadd -rf homecore-photos; sudo usermod -aG homecore-photos $ME; sudo install -d -o $ME -g homecore-photos -m 2775 /srv/homecore/Photos/Family
 sudo install -m 644 ~/homecore/homecore-remote.hwdb /etc/udev/hwdb.d/70-homecore-remote.hwdb; sudo systemd-hwdb update; sudo udevadm trigger --action=change /sys/class/input/event*
 sudo install -m 644 ~/homecore/homecore-pointer.py /opt/homecore/pointer.py

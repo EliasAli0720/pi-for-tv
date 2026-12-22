@@ -64,14 +64,14 @@ def test_photos_that_were_always_here_are_no_news(api, root):
     api.wait(24 * 60)
     photo(root, 'Photos/c.png')
     api.look(); api.look()
-    assert api.memories()['new'] == {'count': 3, 'since': first, 'path': 'Photos/c.png'}                   # since the first of them, the picture is the newest
+    assert api.memories()['new'] == {'count': 3, 'since': first, 'paths': ['Photos/c.png', 'Photos/Saturday/a.jpg', 'Photos/Saturday/b.jpg']}      # since the first of them, the newest picture first
     assert api.get('/api/memories/new').json() == ['Photos/Saturday/a.jpg', 'Photos/Saturday/b.jpg', 'Photos/c.png']
     assert api.put('/api/memories/seen').json() == api.memories() == {'new': None, 'on_this_day': None}
     assert api.get('/api/memories/new').json() == [] and len(api.get('/api/memories/random').json()) == 9
     api.wait(1)
     photo(root, 'Photos/d.jpg')
     api.look()
-    assert api.memories()['new'] == {'count': 1, 'since': core.now(), 'path': 'Photos/d.jpg'}
+    assert api.memories()['new'] == {'count': 1, 'since': core.now(), 'paths': ['Photos/d.jpg']}
 
 
 def test_this_day_in_the_year_with_the_most_photos(api, root):

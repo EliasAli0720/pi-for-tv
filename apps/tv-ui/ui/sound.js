@@ -1,6 +1,6 @@
 // Short sounds for the remote, made here from single tones: no sound files. They are quiet, the TV's volume is set for films.
 // play('move' | 'select' | 'back' | 'edge' | 'listen' | 'heard' | 'notice'). extension/sound.js has the same table for other websites: keep both alike.
-import { state } from './core.js';
+import { evening, state } from './core.js';
 
 // One line per tone: [Hz, starts after s, lasts s, loudness 0 to 1, wave]
 const SOUNDS = {
@@ -28,7 +28,7 @@ export function play(name) {
     for (const [hz, after, lasts, loud, wave = 'sine'] of SOUNDS[name]) {
       const tone = audio.createOscillator(), level = audio.createGain(), t = audio.currentTime + after;
       tone.type = wave; tone.frequency.value = hz;
-      level.gain.setValueAtTime(0, t); level.gain.linearRampToValueAtTime(loud, t + .005); level.gain.exponentialRampToValueAtTime(.0001, t + lasts);      // no click at either end
+      level.gain.setValueAtTime(0, t); level.gain.linearRampToValueAtTime(loud * (evening() ? .5 : 1), t + .005); level.gain.exponentialRampToValueAtTime(.0001, t + lasts);      // no click at either end
       tone.connect(level).connect(audio.destination);
       tone.start(t); tone.stop(t + lasts);
     }

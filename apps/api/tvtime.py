@@ -2,8 +2,8 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 import core
 import watch
@@ -22,6 +22,14 @@ class Timer(BaseModel):
 
 class More(BaseModel):
     minutes: Literal[0, 15, 30, 60]                                     # 0: no limit for the rest of today
+
+
+class Code(BaseModel):
+    code: str = Field(pattern='^([UDLR]{4})?$')                         # four arrows: up, down, left, right. '' takes the code away
+
+
+TRIES, PAUSE = 5, 60                            # after so many wrong codes nothing counts for a minute
+_wrong = []                                     # when the last wrong codes came
 
 
 def today(key):
@@ -46,7 +54,8 @@ def state():
             'timer': {'end': end, 'left_s': end and max(0, round(end - at)), 'over': bool(end) and at >= end},
             # What the apps and the home screen go by. stop: the apps close now, and why. left_s: how long until then, None: no end in sight.
             'stop': 'timer' if end and at >= end else 'limit' if limited and left <= 0 else None,
-            'left_s': max(0, round(min(ends))) if ends else None, 'today_s': round(total)}
+            'left_s': max(0, round(min(ends))) if ends else None, 'today_s': round(total),
+            'locked': bool(core.setting('tvtime_code'))}            # the TV asks for the parents' code before it gives more time
 
 
 def changed():
@@ -95,3 +104,24 @@ async def put_more(new: More):
             spent = max(0, -(-l['used_s'] // 60) - l['minutes'])        # minutes over the time of the day: they are given too, so that the new ones are really there
             core.save_setting('tvtime_extra', json.dumps({'day': watch.day(), 'minutes': max(extra.get('minutes', 0), spent) + new.minutes}))
     return changed()
+
+
+@router.put('/code')
+async def put_code(new: Code):
+    """Sets or removes the parents' code. The TV asks for the old one first, a paired phone does not: that is the way back for who forgot it."""
+    core.save_setting('tvtime_code', new.code)
+    _wrong.clear()
+    return changed()
+
+
+@router.post('/open')
+async def open_with(tried: Code):
+    """Is this the parents' code? It keeps a child away who presses buttons, it is no protection against somebody on the network."""
+    _wrong[:] = [t for t in _wrong if core.now() - t < PAUSE]
+    if len(_wrong) >= TRIES:
+        raise HTTPException(429, 'Too many tries. Wait a minute')
+    if tried.code != core.setting('tvtime_code', ''):
+        _wrong.append(core.now())
+        raise HTTPException(403, 'That is not the code')
+    _wrong.clear()
+    return {}

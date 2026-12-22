@@ -1,7 +1,9 @@
 // What was watched, the picture shelf of the children and the choices for streaming. Backend: apps/api/watch.py.
 // The shelf is for a child who cannot read: pictures and signs, no words. The words are in Settings, for the parents.
-import { esc, line, sample, send, span, state, ui } from '../core.js';
-import { tvtime } from './tvtime.js';
+import { deck, esc, line, sample, send, span, state, ui } from '../core.js';
+import { sign } from '../signs.js';
+import { coverUrl, title, video } from './player.js';
+import { over, tvtime } from './tvtime.js';
 
 const MOST = 8, FRESH = 14 * 24;                     // pictures on the shelf, and for how many hours the home screen offers to go on with a title
 const ICONS = { Netflix: ['netflix', 3.2], YouTube: ['youtube', 3.6], 'Prime Video': ['primevideo', 8.4], 'Apple TV': ['appletv', 5] };      // files in ui/icons and how wide they are drawn: two are words. Disney+ has none
@@ -12,7 +14,7 @@ const ago = hours => Date.now() / 1000 - hours * 3600;
 const INVENTED = [['Disney+', 'The little fox', 'Season 1, episode 4', 720, '#5b7fb8', '#2c4a3a'], ['Netflix', 'Moon bakery', '', 2880, '#3a2f5e', '#7a4a6a'],
   ['YouTube', 'Trains at the harbour', '', 300, '#c98b5a', '#5a3a2a'], ['Apple TV', 'Ocean friends', 'Season 2, episode 1', 1260, '#2f7f9a', '#1d3f5a'],
   ['Prime Video', 'Space school', 'Season 1, episode 9', 40, '#20264a', '#4a5a8a'], ['Netflix', 'The paper dragon', '', 5400, '#b85b5b', '#4a2030']]
-  .map(([app, title, detail, left_s, sky, hill], i) => ({ id: i + 1, app, title, detail, left_s, url: `sample-${i}`, at: ago(1 + i * 30),
+  .map(([app, title, detail, left_s, sky, hill], i) => ({ id: i + 1, app, title, detail, left_s, length_s: left_s * [1.4, 2.5, 3, 1.2, 60, 1.1][i], url: `sample-${i}`, at: ago(1 + i * 30),
     picture: svg(`viewBox="0 0 16 9"><path d="M0 0h16v9H0z" fill="${sky}"/><circle cx="12" cy="3" r="1.4" fill="#fff" opacity=".8"/><path d="M0 9V7c3-2.4 5-2.4 8-.6s5 1.6 8-.8V9z" fill="${hill}"/>`) }));
 const fine = { ok: true, signed_in: true, reason: '', at: ago(9) };
 const SAMPLE = {
@@ -22,8 +24,9 @@ const SAMPLE = {
 const watch = () => sample ? SAMPLE : state.watch;
 const page = (title, lines) => ({ photo: 'settings', title, lines: watch() ? lines() : [line(title, 'HomeCore is not running')] });
 
-// Back on HomeCore's page: what is opened from now on does not come from the shelf, so it is not the children's time.
-if (!sample) send('PUT', '/watch/session', { shelf: false }).catch(() => { });
+// Back on HomeCore's page: what is opened from now on does not come from the shelf, so it is not the children's time. Not while the page only waits behind an app.
+const seen = () => document.hidden || send('PUT', '/watch/session', { shelf: false }).catch(() => { });
+if (!sample) { seen(); document.addEventListener('visibilitychange', seen); }
 
 const minutes = s => span(Math.floor(s / 60));
 // A line is one row. A long title gives way, so that the words after it stay on the screen. The canvas measures without laying the page out again.
@@ -34,8 +37,8 @@ function wide(text, big) {
   Object.assign(pen, { font: `${big ? 650 : 500} ${(big ? 6.4 : 3.2) * rem}px "Mona Sans", "Noto Sans CJK SC", sans-serif`, fontStretch: big ? 'expanded' : 'normal', letterSpacing: `${big ? -.128 * rem : 0}px` });
   return pen.measureText(text).width / rem;          // 'expanded' is a little wider than the 116% of the page: the safe side
 }
-function row(before, title, detail) {
-  const room = ROOM - wide(detail) - wide(before, true), all = wide(title, true), cut = n => title.slice(0, n).trimEnd() + '…';
+function row(before, title, detail, most = ROOM) {
+  const room = most - wide(detail) - wide(before, true), all = wide(title, true), cut = n => title.slice(0, n).trimEnd() + '…';
   if (all <= room) return before + title;
   let n = Math.floor(title.length * room / all);
   while (n > 0 && wide(cut(n), true) > room) n--;
@@ -44,16 +47,22 @@ function row(before, title, detail) {
 // With #homecore-watch the screen of the app starts playing at once. YouTube's own address says that already.
 const open = (r, child) => sample || ui.launch({ name: r.app, url: r.app === 'YouTube' ? r.url : r.url + '#homecore-watch', ...(child ? { picture: r.picture } : {}) });      // child: the opening moment is the picture, without words
 
-// On the home screen: going on with what was watched last. Left and right go through the other titles.
-let at = 0;
+// On the home screen: going on with what was watched last. Its picture stands on the right with the next ones behind it, left and right go through them.
+const BESIDE = 98;                                   // rem for the words next to the picture
+const chip = app => `<i>${!app ? sign('film') : ICONS[app] ? `<img src="icons/${ICONS[app][0]}.svg" style="width:${ICONS[app][1]}rem" alt="">` : esc(app)}</i>`;
+let at = 0, side = 1, newest;
+// The family's own films and videos are among them (apps/api/media.py).
+const own = () => (state.media?.recent || []).map(r => ({ app: '', title: title(r.path.split('/').pop()), detail: '', picture: coverUrl(r.path), left_s: r.duration_s - r.position_s, length_s: r.duration_s, at: r.at,
+  play() { if (over()) throw new Error(over().join('. ')); video(r.path, r.position_s, () => ui.render()); } }));
 export function lines() {
-  const list = (watch()?.recent || []).filter(r => r.at > ago(FRESH)), r = list[at % list.length];
+  const list = [...watch()?.recent || [], ...own()].filter(r => r.at > ago(FRESH)).sort((a, b) => b.at - a.at), n = list.length;
+  if (newest !== (newest = list[0]?.at)) at = 0;     // something was watched: it comes first again
+  const r = list[at % n];
   if (!r) return [];
-  const join = (...parts) => parts.filter(Boolean).join(', '), left = r.left_s >= 60 && `${minutes(r.left_s)} left`, hint = d => (d && d + '. ') + 'Left and right for others';
-  const full = join(r.detail ? `${r.detail} on ${r.app}` : `On ${r.app}`, left), bare = join(r.detail, left);
-  // What has room next to the whole title: the name of the app goes first, then the hint.
-  const detail = [...(list.length > 1 ? [hint(full), hint(bare)] : []), full].find(d => wide(`Continue ${r.title}`, true) + wide(d) <= ROOM) ?? bare;
-  return [{ ...line(row('Continue ', r.title, detail), detail, () => open(r), dx => { at = (at + dx + list.length) % list.length; ui.render(); }), id: 'watch' }];
+  const words = [r.detail, r.left_s >= 60 && `${minutes(r.left_s)} left`].filter(Boolean).join(', '), done = r.length_s > 0 && 1 - r.left_s / r.length_s;
+  const pictures = [...new Set([0, 1, 2].slice(0, n).map(i => list[(at + i) % n].picture))];
+  return [{ ...line(row('Continue ', r.title, '', BESIDE), '', () => r.play ? r.play() : open(r), n > 1 ? dx => { at = (at + dx + n) % n; side = dx; ui.render(); } : undefined), id: 'watch',
+    aside: deck(pictures, words, chip(r.app) + (done > .01 ? `<b style="--done:${Math.min(1, done).toFixed(3)}"></b>` : ''), side) }];
 }
 
 // The way to the shelf, before the family circles: the child's own picture, a smiley until one is chosen. Without pictures on the shelf there is none.

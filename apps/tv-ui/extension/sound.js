@@ -20,7 +20,8 @@
   const play = name => {
     const now = performance.now();
     // The setting: content.js writes what the background knows onto the page (Settings, Home screen, Sounds). Until then the sounds are on.
-    if (JSON.parse(root.dataset.homecorePrefs || '{}').sounds === false || KEYS.includes(name) && now - last < GAP) return;
+    const prefs = JSON.parse(root.dataset.homecorePrefs || '{}'), hour = new Date().getHours(), soft = prefs.evening !== false && (hour >= 21 || hour < 6) ? .5 : 1;      // evening() in ui/core.js
+    if (prefs.sounds === false || KEYS.includes(name) && now - last < GAP) return;
     last = now;
     audio ??= new AudioContext();
     clearTimeout(rest); rest = setTimeout(() => audio.suspend(), REST);      // why: see ui/sound.js
@@ -28,7 +29,7 @@
       for (const [hz, after, lasts, loud] of SOUNDS[name]) {
         const tone = audio.createOscillator(), level = audio.createGain(), t = audio.currentTime + after;
         tone.frequency.value = hz;
-        level.gain.setValueAtTime(0, t); level.gain.linearRampToValueAtTime(loud, t + .005); level.gain.exponentialRampToValueAtTime(.0001, t + lasts);
+        level.gain.setValueAtTime(0, t); level.gain.linearRampToValueAtTime(loud * soft, t + .005); level.gain.exponentialRampToValueAtTime(.0001, t + lasts);
         tone.connect(level).connect(audio.destination);
         tone.start(t); tone.stop(t + lasts);
       }
@@ -37,10 +38,14 @@
     else audio.resume().then(() => (!KEYS.includes(name) || performance.now() - now < LATE) && tones());
   };
 
-  // Only listens: the key goes on to the page as it is. Keys that a screen's script sends to its page are not the remote's.
+  // Only listens, but for the quick menu: the key goes on to the page as it is. Keys that a screen's script sends to its page are not the remote's.
   addEventListener('keydown', e => {
     const name = !e.isTrusted ? '' : e.key.startsWith('Arrow') ? 'move' : e.key === 'Enter' ? 'select' : BACK.includes(e.key) ? 'back' : '';
     if (name && !(e.repeat && name !== 'move')) play(name);
+    if (e.isTrusted && 'homecoreQuick' in root.dataset && (name || e.key === 'F9' || e.key === 'Backspace')) {      // the quick menu is open (quick.js): the page and its screen get no keys
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat) dispatchEvent(new CustomEvent('homecore-quick', { detail: e.key }));
+    }
   }, true);
   addEventListener('homecore-talk', e => {
     const said = JSON.parse(e.detail);

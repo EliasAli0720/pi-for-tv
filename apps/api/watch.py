@@ -16,7 +16,8 @@ RECENT, SHELF = 12, 8                           # titles to continue, pictures o
 GAP = 30                                        # a report adds at most so many seconds: one lost report is made up for, a page that closed without a word is not
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS watch_recent (
-    url TEXT PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, picture TEXT NOT NULL, left_s REAL NOT NULL, at REAL NOT NULL);
+    url TEXT PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL, picture TEXT NOT NULL, left_s REAL NOT NULL, at REAL NOT NULL,
+    length_s REAL NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS watch_shelf (
     id INTEGER PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, picture TEXT NOT NULL, url TEXT NOT NULL UNIQUE, position INTEGER NOT NULL);
 -- A day ends at 04:00. shelf_s is the part that was opened from the shelf: the children's time.
@@ -70,6 +71,11 @@ class Health(BaseModel):
     reason: str = Field(max_length=200)
 
 
+def setup():
+    if 'length_s' not in [c['name'] for c in core.db.execute('PRAGMA table_info(watch_recent)')]:      # a database from before 2026-12-22
+        core.db.execute('ALTER TABLE watch_recent ADD COLUMN length_s REAL NOT NULL DEFAULT 0')
+
+
 def day():
     return f'{datetime.fromtimestamp(core.now()) - timedelta(hours=4):%Y-%m-%d}'
 
@@ -90,7 +96,7 @@ def session():
 
 def state():
     total, checked = today()[0], core.setting('watch_checked')
-    return {'recent': [dict(r) for r in core.db.execute('SELECT app, title, detail, picture, url, left_s, at FROM watch_recent ORDER BY at DESC, rowid DESC')],
+    return {'recent': [dict(r) for r in core.db.execute('SELECT app, title, detail, picture, url, left_s, length_s, at FROM watch_recent ORDER BY at DESC, rowid DESC')],
             'shelf': [dict(r) for r in core.db.execute('SELECT id, app, title, picture, url FROM watch_shelf ORDER BY position')],
             'today_s': round(total), 'session': {'shelf': session()}, 'prefs': prefs(),
             'health': json.loads(core.setting('watch_health', '{}')), 'checked': checked and float(checked)}
@@ -115,8 +121,8 @@ async def now(new: Now):
         db.execute('DELETE FROM watch_recent WHERE url = ?', (new.url,))
         series = new.detail and new.app != 'YouTube'                    # on YouTube the detail is the channel
         if new.picture and (series or not new.duration_s or new.position_s < .95 * new.duration_s):      # a film that is over leaves, a series goes on with the next episode
-            db.execute('INSERT INTO watch_recent VALUES (?, ?, ?, ?, ?, ?, ?)',
-                       (new.url, new.app, new.title, new.detail, new.picture, max(0, new.duration_s - new.position_s), at))
+            db.execute('INSERT INTO watch_recent (url, app, title, detail, picture, left_s, at, length_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                       (new.url, new.app, new.title, new.detail, new.picture, max(0, new.duration_s - new.position_s), at, new.duration_s))
             db.execute('DELETE FROM watch_recent WHERE url NOT IN (SELECT url FROM watch_recent ORDER BY at DESC, rowid DESC LIMIT ?)', (RECENT,))
     return changed()
 

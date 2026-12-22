@@ -426,7 +426,7 @@ try {
   await js(`sessionStorage.prefs = ${JSON.stringify(JSON.stringify({ ...PREFS, audio: 'de', subtitles: 'off' }))}`); await forget(); let homes = (await state()).home;
   await go('/browse/entity-series2#homecore-watch', 7); s = await state(); p = JSON.parse(await js('JSON.stringify(__p)'));
   let views = await js('__views.join()');
-  check('#homecore-watch: the title plays at once where Disney left it, without a key and without a page of ours before it', s.path === '/play/entity-b2e2' && !s.on && views === 'message' && !await js(`window.__playerRoot.querySelector('video').paused`), { s, views });
+  check('#homecore-watch: the title plays at once where Disney left it, without a key and without a page of ours before it', s.path === '/play/entity-b2e2' && !s.on && views === 'message opening' && !await js(`window.__playerRoot.querySelector('video').paused`), { s, views });
   said = await told('watch'); h = await told('health');
   check('Disney went on in season 2: its episodes are found, HomeCore hears the season and the episode', same({ ...said[0], at: 0, position_s: 0 }, { at: 0, app: 'Disney+', title: 'Sample long series', detail: 'Season 2, episode 2', picture: WIDE(8), url: AT + 'entity-series2', position_s: 0, duration_s: 120, playing: true })
     && h.length === 1 && h[0].ok && h[0].signed_in, { said, h });
@@ -445,7 +445,7 @@ try {
   await forget(); await go('/account', 3); s = await state(); h = await told('health');
   check("an address this screen does not draw: Disney's own page, and HomeCore hears why", !s.on && h.length === 1 && same({ ...h[0], at: 0 }, { at: 0, app: 'Disney+', ok: false, signed_in: true, reason: 'Disney+ opened a page of its own' }), { s, h });
   await forget(); await go('/home#homecore-search=sample%20words', 4); s = await state(); views = await js('__views.join()');
-  check('#homecore-search: the search of this screen with the words and their results, no Home before it', s.view === 'search' && s.at === 'Search' && s.focus === 'Sample series' && views === 'message,search' && asked.includes('GET search?query=sample+words')
+  check('#homecore-search: the search of this screen with the words and their results, no Home before it', s.view === 'search' && s.at === 'Search' && s.focus === 'Sample series' && views === 'message opening,search' && asked.includes('GET search?query=sample+words')
     && await js(`document.querySelector('#field b').textContent`) === 'sample words' && await js('localStorage.homecoreSearches') === '["A"]' && (await told('health')).length === 1, { s, views });
   await key('Escape'); s = await state(); const onLine = s.focus; await key('Escape'); await sleep(1.5); s = await state();
   check('Back from there: the line at the top, then Home', onLine === 'Search' && s.view === 'shelf' && s.focus === 'Home' && s.at === 'Home', { onLine, s });

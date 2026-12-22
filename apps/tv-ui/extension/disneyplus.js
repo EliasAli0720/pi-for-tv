@@ -188,8 +188,8 @@ function show(p) {
   clearTimeout(resting); if (!p.wait && (!page || page.wait)) since = performance.now();
   page = p; root.setAttribute('homecore', ''); screen.classList.toggle('tabbed', !!p.tabbed); screen.classList.remove('deep'); tabs.querySelector('.on')?.classList.remove('on'); tell(); view.replaceChildren(p.node); p.shown?.();
 }
-const message = text => ({ node: el('p', { className: 'message', textContent: text }), wait: true, move() { }, ok() { } });
-const wait = text => { screen.classList.remove('tabbed', 'deep'); tell(); view.replaceChildren(message(text).node); };     // over the page, which stays
+const message = (text, className = 'message') => ({ node: el('p', { className, textContent: text }), wait: true, move() { }, ok() { } });
+const wait = text => { screen.classList.remove('tabbed', 'deep'); tell(); view.replaceChildren(message(text, 'message opening').node); };     // over the page, which stays
 function theirs(reason) {                            // Disney's own page, with keys.js. HomeCore hears why
   health(false, reason, signedIn() !== false); root.removeAttribute('homecore');
   const a = document.activeElement; if (a?.matches?.('input, textarea')) { a.blur(); a.focus(); }
@@ -261,7 +261,7 @@ async function browse(ref) {
   return (await ask('page', a.pageId, PAGE)).page;
 }
 async function go(i, onLine) {                       // onLine: the selection rested on the tab. It stays in the line, and the page before stays until this one is there
-  if (i === 4) { show(message('Opening Disney+…')); return location.assign(to('/select-profile')); }
+  if (i === 4) { show(message('Opening Disney+…', 'message opening')); return location.assign(to('/select-profile')); }
   pages = [];
   const waiting = onLine || tabPages[i] ? page : { ...message('Opening Disney+…'), back: () => i !== 1 && (go(1), true) };
   if (waiting !== page) show(waiting);
@@ -469,7 +469,7 @@ const faces = () => [...document.body?.querySelectorAll('button, a[href], [role=
   .map(b => ({ node: b, name: (b.textContent.trim() || b.getAttribute('aria-label') || '').trim(), img: b.querySelector('img').src })).filter(f => f.name && !NOT_A_FACE.test(f.name));
 async function whoIsWatching() {
   const w = where();
-  show(message('Opening Disney+…'));
+  show(message('Opening Disney+…', 'message opening'));
   if (await until(() => faces().length, 10000)) await sleep(600);                       // the rest of the faces
   if (where() !== w) return;
   const people = faces();
@@ -482,7 +482,7 @@ function who(people) {
   let x = 0;
   const draw = () => buttons.forEach((f, i) => f.classList.toggle('on', i === x));
   return { node, shown: draw, move(dx) { x = clamp(x + dx, 0, buttons.length - 1); draw(); },
-    ok() { sessionStorage.homecoreDisneyWho = tabs.lastChild.textContent = people[x].name; tabPages = {}; api = null; show(message('Opening Disney+…')); people[x].node.click(); } };   // the new profile's questions come
+    ok() { sessionStorage.homecoreDisneyWho = tabs.lastChild.textContent = people[x].name; tabPages = {}; api = null; show(message('Opening Disney+…', 'message opening')); people[x].node.click(); } };   // the new profile's questions come
 }
 
 // Signed out: one sentence instead of Disney's offers. OK opens Disney's log-in with the keyboard of keys.js. Disney has no "stay logged in" box.
@@ -493,7 +493,7 @@ function signedOut() {
     el('p', { textContent: 'Press OK to sign in with the remote. A keyboard comes up on the screen.' }), el('button', { className: 'pill on', textContent: 'Sign in' }));
   return { node, move() { }, ok() {
     if (/^\/identity\/login/.test(where())) return handOver();
-    session('homecoreSignIn', 1); show(message('Opening Disney+…')); location.assign(to('/identity/login'));   // its log-in then opens by itself
+    session('homecoreSignIn', 1); show(message('Opening Disney+…', 'message opening')); location.assign(to('/identity/login'));   // its log-in then opens by itself
   } };
 }
 const box = () => [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio])')].find(i => i.checkVisibility());
@@ -673,12 +673,15 @@ function languages() {
   if (prefs.subtitles === 'off' && c?.enabled !== false) c?.disable?.();
   if (s && !(s.isSelected && c.enabled !== false)) { c.enable?.(); c.setTrack(s); }
 }
-// Every second while Disney's player shows: the time in the bar, HomeCore, the family's choices, the sleep timer.
+// How loud a film is belongs to the TV. A player that was made silent once stays silent for the next films, and the remote has nothing to change that.
+const loud = v => { if (v && (v.muted || v.volume < 1)) { v.muted = false; v.volume = 1; } };
+// Every second while Disney's player shows: the time in the bar, the sound, HomeCore, the family's choices, the sleep timer.
 setInterval(() => {
   if (!watching) return;
   if (info.classList.contains('shown')) update();
   if (root.hasAttribute('homecore') || where() !== last) return;      // still starting behind our black screen, or Disney just went on to the next episode
   const gone = !video()?.readyState, [t, d] = playhead(), on = !gone && !paused();      // gone: Disney took its film away, or shows why it cannot play
+  if (!gone) loud(video());
   if (!gone) spot = { id: current(), t, d: d > 0 && isFinite(d) ? d : 0 };
   if (on ? !wasOn || Date.now() - toldAt >= 15000 : wasOn) report(on);
   if (on) languages();
@@ -724,7 +727,7 @@ function route() {
   if (/^\/identity\/login/.test(w)) {
     if (handed || opening) return;                                                           // Disney moves on to /enter-email by itself
     if (!session('homecoreSignIn')) return show(signedOut());
-    session('homecoreSignIn', null); show(message('Opening Disney+…')); opening = true;    // Sign in was pressed: no second OK
+    session('homecoreSignIn', null); show(message('Opening Disney+…', 'message opening')); opening = true;    // Sign in was pressed: no second OK
     return until(() => document.querySelector('input[type=email], input[type=password], input[type=text], input[type=tel]'), 20000)   // hidden under our screen until handed over
       .then(found => { opening = false; if (found) handOver(); else show(signedOut()); });
   }
@@ -741,13 +744,13 @@ function route() {
   go(tab).then(() => { const id = session('homecoreReturn'); session('homecoreReturn', null); if (id) open(details({ id })); });
 }
 async function straight(t) {                         // from HomeCore: the title plays at once, where it was left. If it cannot, its page says why
-  const waiting = message('Opening Disney+…'), p = details(t, true);
+  const waiting = message('Opening Disney+…', 'message opening'), p = details(t, true);
   show(waiting); await p.ready;
   if (page !== waiting) return;
   if (p.start) { page = p; p.start(); } else show(p);      // its page is where Disney's player returns to at the end
 }
-root.setAttribute('homecore', '');                   // black until Disney's app is read, so its page does not flash
-root.append(screen); show(message(''));
+root.setAttribute('homecore', '');                   // from the first moment on, so Disney's page does not flash
+root.append(screen); show(message('Opening Disney+…', 'message opening'));
 let last = where();
 addEventListener('DOMContentLoaded', () => { last = where(); try { route(); } catch (e) { root.removeAttribute('homecore'); throw e; } });
 setInterval(() => { if (where() !== last && document.readyState !== 'loading') { last = where(); route(); } }, 400);

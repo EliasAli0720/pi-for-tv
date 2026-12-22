@@ -3,6 +3,7 @@
 #aside:has(.media) ~ main #lines b { overflow: hidden; text-overflow: ellipsis }
 #aside:has(.media) ~ main #lines span { flex: none }
 #aside:has(.preview) ~ main #lines { width: 80rem }
+#aside:has(.media):has(.deck) ~ main #lines { width: 98rem }
 .preview { max-width: 84rem; max-height: calc(100vh - 26rem); border-radius: 1.6rem; opacity: 0; transition: opacity .25s }
 .preview.show { opacity: 1 }
 

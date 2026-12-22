@@ -124,8 +124,8 @@ const tell = t => { peek.replaceChildren(...t ? [el('h1', { textContent: t.name 
 let page, pages = [], resting;                       // a page is { node, move(x, y), ok(), shown(), back() }. Back returns to the one before.
 function open(p) { if (page) pages.push(page); show(p); }
 function show(p) { clearTimeout(resting); page = p; screen.classList.toggle('tabbed', !!p.tabbed); screen.classList.remove('deep'); tabs.querySelector('.on')?.classList.remove('on'); tell(); view.replaceChildren(p.node); p.shown?.(); }
-const message = text => ({ node: el('p', { className: 'message', textContent: text }), move() { }, ok() { } });
-const watch = to => { show(message('Opening Prime Video…')); location.assign(to); };          // Prime's player opens over its title page
+const message = (text, className = 'message') => ({ node: el('p', { className, textContent: text }), move() { }, ok() { } });
+const watch = to => { show(message('Opening Prime Video…', 'message opening')); location.assign(to); };          // Prime's player opens over its title page
 const fromStart = to => { const u = new URL(to, location.origin); u.searchParams.set('t', '0'); return u.pathname + u.search; };
 const bar = done => done > 0 ? [el('b', { style: `--done: ${Math.min(1, done)}` })] : [];
 const card = t => el('button', { className: 'card' }, el('i', {}, el('img', { src: t.small, loading: 'lazy', alt: '' }), ...bar(t.play?.done)), el('span', { textContent: t.name }));
@@ -370,7 +370,7 @@ function who(people, done) {
       const p = people[x], s = p.switchLink;
       if (s?.partialURL && !p.active) {
         const form = el('form', { method: 'POST', action: s.partialURL }, ...Object.entries(s.query ?? {}).map(([name, value]) => el('input', { type: 'hidden', name, value: String(value) })));
-        root.append(form); show(message('Opening Prime Video…')); return form.submit();
+        root.append(form); show(message('Opening Prime Video…', 'message opening')); return form.submit();
       }
       const to = !p.active && path(p.link ?? p.url);
       to ? watch(to) : done();
@@ -606,6 +606,8 @@ function watchKey(key, goBack) {
 // When the player opens, our bar goes over it and shows once the film runs. When it closes, the title page comes back with Prime's newest data
 // (how far it was watched). Videos behind our screen stay still.
 let watched = false, waiting = 0;
+// How loud a film is belongs to the TV. A player that was made silent once stays silent for the next films, and the remote has nothing to change that.
+const loud = v => { if (v && (v.muted || v.volume < 1)) { v.muted = false; v.volume = 1; } };
 setInterval(() => {
   document.getElementById('sp-cc-rejectall-link')?.click();                               // Amazon's cookie question: declined
   const now = playing();
@@ -619,7 +621,7 @@ setInterval(() => {
   }
   if (now) { follow(); const v = video(); if (!began && v?.readyState >= 2 && (v.currentTime > 0 || !v.paused)) { began = true; reveal(); } }
   if (now && began) {
-    inform();
+    inform(); loud(video());
     if (!lists && at < 0 && tries < 3 && Date.now() > retry) { tries++; retry = Date.now() + 10000; probe(); }      // Prime's lists, and the family's languages; its menu may come late
     const skip = prefs().skip_intro && shows(SKIP), put = atEnd && shows(HIDE), v = video();
     if (skip && !pressed.has(skip)) { pressed.add(skip); skip.click(); }                     // Prime's own Skip intro and Skip recap, never its Next up
@@ -642,7 +644,7 @@ function begin() {
   setTabs(body);
   if (started.searchParams.has('autoplay') || playing()) {                 // Play was chosen: Prime's player opens over this page
     const title = fromHome ? undefined : () => { clearTimeout(waiting); waiting = 0; show(details({ body })); return true; };      // from HomeCore, Back goes there
-    show({ ...message('Opening Prime Video…'), back: title });
+    show({ ...message('Opening Prime Video…', 'message opening'), back: title });
     waiting = setTimeout(() => { waiting = 0; if (!playing()) show({ ...message('Prime Video did not start this video. Press Back.'), back: title }); }, 30000);
     return well(true);
   }
@@ -657,8 +659,8 @@ function begin() {
   if (!first) { well(false, OWN); return root.removeAttribute('homecore'); }      // Prime's own page, for example to enter a profile's PIN
   well(true); show(first);
 }
-root.setAttribute('homecore', '');                   // black until Prime's data is read, so Prime's page does not flash
-root.append(screen); show(message(''));
+root.setAttribute('homecore', '');                   // from the first moment on, so Prime's page does not flash
+root.append(screen); show(message('Opening Prime Video…', 'message opening'));
 addEventListener('DOMContentLoaded', () => { try { begin(); } catch (e) { root.removeAttribute('homecore'); well(false, OWN); throw e; } });
 
 // The remote

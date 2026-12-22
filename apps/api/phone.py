@@ -35,7 +35,7 @@ def state():
 
 def setup():
     """Removes the pieces of files that were on their way when the service stopped."""
-    for place in filter(None, map(folder, KINDS)):
+    for place in filter(None, [*map(folder, KINDS), media.contacts()]):
         for part in place.glob('.*.part'):
             part.unlink(missing_ok=True)
 
@@ -48,14 +48,14 @@ def room(place, coming, got=0):
         raise HTTPException(507, 'The TV has no room left for this')
 
 
-def place(name, coming):
-    """The folder and the name for a file from a phone. Only the last part of its name counts and it never starts with a dot, so nothing leaves the folder."""
+def place(name, coming, contact=False):
+    """The folder and the name for a file from a phone. contact: a picture for a contact, which is no photo of the family's. Only the last part of its name counts and it never starts with a dot, so nothing leaves the folder."""
     name = re.sub(r'[\0-\x1f\x7f\ud800-\udfff]', '', re.split(r'[/\\]', name)[-1]).strip().lstrip('. ')
     stem, suffix = os.path.splitext(name)
     kind = next((k for k, types in KINDS.items() if suffix.lower() in types), None)
-    if not kind or not media.usable(stem):
-        raise HTTPException(415, 'The TV takes only photos and videos')
-    where = folder(kind)
+    if not kind or contact and kind != 'Photos' or not media.usable(stem):
+        raise HTTPException(415, 'A contact takes only a picture' if contact else 'The TV takes only photos and videos')
+    where = media.contacts() if contact else folder(kind)
     if not where:
         raise HTTPException(503, NOT_READY)
     room(where, coming)
@@ -113,17 +113,17 @@ def keep(part, where, stem, suffix):
 
 
 @router.get('/upload')
-async def may_upload(name: str, size: int = Query(ge=0)):
+async def may_upload(name: str, size: int = Query(ge=0), contact: bool = False):
     """Asked before a file is sent: a refusal during sending only arrives when all of it has been sent."""
-    await asyncio.to_thread(place, name, size)
+    await asyncio.to_thread(place, name, size, contact)
     return {}
 
 
 @router.put('/upload', status_code=201)
-async def upload(request: Request, name: str):
+async def upload(request: Request, name: str, contact: bool = False):
     """The body is the file. It is written to a hidden file next to its place and gets its name when it is complete."""
     size, got = request.headers.get('content-length', ''), 0
-    where, stem, suffix = await asyncio.to_thread(place, name, int(size) if size.isdecimal() else 0)
+    where, stem, suffix = await asyncio.to_thread(place, name, int(size) if size.isdecimal() else 0, contact)
     parts = [where / f'.{uuid4().hex}.part', where / f'.{uuid4().hex}.part']      # the file, and its JPEG if it is a HEIC
     try:
         with await asyncio.to_thread(open, parts[0], 'xb') as f:
@@ -144,7 +144,7 @@ async def upload(request: Request, name: str):
     finally:
         for part in parts:
             part.unlink(missing_ok=True)
-    return {'folder': f'{where.parent.name}/Phone', 'name': name}
+    return {'folder': 'Contacts' if contact else f'{where.parent.name}/Phone', 'name': name}
 
 
 class Typed(BaseModel):

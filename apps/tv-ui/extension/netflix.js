@@ -259,7 +259,7 @@ function goTab(i) {
   pages = []; show(roots[i] ??= i === 0 ? search(true) : i === 1 ? home : browse(() => section(path, category), true));
 }
 const toTabs = () => { onTabs = true; page.top?.(); mark(tabs[tab]); };
-const message = text => ({ node: el('p', { className: 'message', textContent: text }), move() { }, ok() { } });
+const message = (text, className = 'message') => ({ node: el('p', { className, textContent: text }), move() { }, ok() { } });
 // Shows, Movies and My List are Netflix's categories, asked as its page asks them: GetBrowsePage with "genre-83", "genre-34399" or "myProfile"
 // (the bare number gets no rows). Its page asks that only when its own link is clicked, so the first time, and after a new Netflix, the
 // link is clicked and the page's own answer is used.
@@ -620,12 +620,14 @@ function gate() {
   return { node, kind: 'gate', count: buttons.length, shown: draw, move(dx) { x = Math.max(0, Math.min(faces.length - 1, x + dx)); draw(); },
     async ok() {
       const chosen = names[x]; choosing = true;
-      buttons[x].click(); show(message('Opening Netflix…'));
+      buttons[x].click(); show(message('Opening Netflix…', 'message opening'));
       await until(() => !facesUp().length, 15000);
       await until(() => browseUp() || facesUp().length, 10000);
       choosing = false;
       if (facesUp().length) return showGate();
       if (!browseUp()) { handedOver = true; return root.removeAttribute('homecore'); }      // a profile lock or another question: Netflix's page
+      const back = session('homecoreReturn');
+      if (back?.wish) { session('homecoreReturn', null); return location.assign(`/title/${back.id}#homecore-watch`); }      // HomeCore wanted this title, and Netflix asked who watches first: now it plays
       if (profile && chosen.toLowerCase() !== profile.toLowerCase()) { session('homecoreSought', sought || null); return location.assign('/browse'); }      // the rows in this page are another profile's
       profile = chosen; tabs[PROFILE].textContent = chosen; start();                           // Netflix drew its Home in this page: no new load
     } };
@@ -663,28 +665,34 @@ function away() {
 // from before: its answer says whether the title can play, which episode goes on, and what HomeCore hears while it plays. If it cannot play, or
 // Netflix does not say, the page of the title opens as usual and says so, or Netflix's sign-in does.
 async function fromHome(id) {
-  root.setAttribute('homecore', ''); show(message('Opening Netflix…')); kind = 'start';
+  root.setAttribute('homecore', ''); show(message('Opening Netflix…', 'message opening')); kind = 'start';
   const d = await ask('DetailModal', { unifiedEntityId: `Video:${id}`, hasPromoVideoOverride: false }, 8000).catch(fail), t = title(d?.unifiedEntities?.find(u => +u?.videoId === id));
   if (t?.playable) return play(t.ep?.id ?? id, { show: id, title: t.name, picture: t.wide, line: t.ep?.code ?? '', sid: t.ep?.season, home: true });
-  session('homecoreReturn', { id }); location.replace('/browse');
+  session('homecoreReturn', { id, wish: 1 }); location.replace('/browse');
 }
 let heroAsked;                                                       // the billboard Netflix's page asks about itself, if the rows have none
 listeners.add((op, vars, data, ours) => { if (op === 'DetailModal' && !ours && !heroAsked) heroAsked = title(data?.unifiedEntities?.[0]); });
+const OURS = /^\/(browse|ProfilesGate|Kids)/i;                       // the pages of Netflix that have a screen here
 async function begin() {
   if (watching()) return watch();
-  if (!/^\/(browse|ProfilesGate|Kids)/i.test(location.pathname)) return away();
+  if (!OURS.test(location.pathname)) return away();
   ssr = window.netflix?.reactContext?.models?.graphql?.data;
   if (ssr) absorbCache(ssr);
   const me = window.netflix?.reactContext?.models?.userInfo?.data;
   profile = typeof me?.name === 'string' ? me.name : undefined; if (profile) tabs[PROFILE].textContent = profile;
-  root.setAttribute('homecore', ''); show(message('Opening Netflix…')); kind = 'start';
+  root.setAttribute('homecore', ''); show(message('Opening Netflix…', 'message opening')); kind = 'start';
   if (checking) return start();                                      // a hidden tab has slow timers: the first page from the data in the page, at once
   await until(() => facesUp().length || browseUp(), 12000);          // Netflix's app decides: its choice of faces or its Home
   if (facesUp().length) { await until(() => facesUp().every(faceOf), 2000); well(true); return showGate(); }
   if (!heroAsked && !read(pageOf(ssr) ?? {}).hero.length) await until(() => heroAsked, 2000);
   start();
 }
-if (straight) fromHome(straight); else document.readyState === 'loading' ? addEventListener('DOMContentLoaded', begin) : begin();
+const first = () => begin().catch(e => { root.removeAttribute('homecore'); throw e; });
+if (straight) fromHome(straight);
+else {
+  if (OURS.test(location.pathname)) { root.setAttribute('homecore', ''); show(message('Opening Netflix…', 'message opening')); kind = 'start'; }      // from the first moment on, so Netflix's page is not seen while it builds itself
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', first) : first();
+}
 
 // Netflix's trailers play behind the screen: each one is stopped the moment it starts. Its sound is left alone: Netflix remembers a player
 // that was made silent, the film then starts without sound too, and the remote has nothing to change that.

@@ -1,4 +1,6 @@
 """Photos and videos from a phone, and words typed for the TV."""
+import hashlib
+import io
 import os
 import shutil
 import subprocess
@@ -183,3 +185,35 @@ def test_words_reach_the_tv_and_are_kept_nowhere(api, phone, family_phone, caplo
     assert say(family_phone, text='x').status_code == 403
     kept = api.run(lambda: '\n'.join(core.db.iterdump())) + caplog.text + ''.join(p.read_text(errors='ignore') for p in core.DATA.rglob('*') if p.is_file())
     assert 'a secret word' not in kept and 'peppa' not in kept
+
+
+def test_a_picture_for_a_contact_is_no_photo(api, phone, root):
+    image = pytest.importorskip('PIL.Image')
+    (root / 'Contacts').mkdir()
+    def picture(size):
+        out = io.BytesIO(); image.new('RGB', size, '#28a').save(out, 'PNG'); return out.getvalue()
+    send = lambda name, content: phone.put('/api/phone/upload', params={'name': name, 'contact': True}, content=content)
+    assert phone.get('/api/phone/upload', params={'name': 'Grandma.png', 'size': 9, 'contact': True}).status_code == 200
+    assert send('Grandma.png', picture((900, 1600))).json() == {'folder': 'Contacts', 'name': 'Grandma.png'}
+    os.utime(root / 'Contacts/Grandma.png', (1, 1))
+    assert send('Portrait.png', picture((1254, 1254))).status_code == 201
+    assert send('film.mov', b'x').status_code == 415 and send('broken.jpg', JPEG).status_code == 201
+    assert not list((root / 'Photos').rglob('*.png')) and media.count(root / 'Photos', media.IMAGE) == 0
+    assert api.get('/api/media/file', params={'path': 'Contacts/Grandma.png'}).status_code == 404      # no category, so no photo of the family's
+
+    newest, oldest = api.get('/api/voice/contacts').json()                                            # the newest first, and not the broken one
+    assert newest == hashlib.sha256(b'Portrait.png').hexdigest()[:8] + '-0'
+    assert phone.get('/api/voice/contacts').status_code == 403                                        # only the TV chooses
+    assert api.put('/api/voice/picture', json={'person': "Mom's side", 'picture': oldest}).status_code == 200
+    assert next(p for p in api.state()['voice']['people'] if p['name'] == "Mom's side")['picture'] == f'faces/{oldest}'
+    shown = api.get(f'/img/faces/{oldest}.jpg')
+    assert image.open(io.BytesIO(shown.content)).size == (440, 440) and shown.headers['cross-origin-resource-policy'] == 'same-origin'
+    assert phone.get(f'/img/faces/{oldest}.jpg').status_code in (401, 403)
+    (root / 'Contacts/Grandma.png').unlink()
+    assert api.get('/api/voice/contacts').json() == [newest] and api.get(f'/img/faces/{oldest}.jpg').status_code == 200      # a circle still uses it
+    assert api.get('/img/faces/00000000-0.jpg').status_code == 404 and api.get('/img/faces/..%2f..%2fhomecore.db').status_code == 404
+
+
+def test_without_the_folder_for_contacts_nothing_is_taken(api, phone, root):
+    assert phone.put('/api/phone/upload', params={'name': 'a.png', 'contact': True}, content=JPEG).status_code == 503
+    assert api.get('/api/voice/contacts').json() == [] and not files(root)
